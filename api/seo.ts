@@ -92,13 +92,13 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
   // Se o ID do anúncio não foi extraído corretamente, devolvemos o HTML padrão de imediato
   if (!adId) {
     console.warn(`[SEO SERVERLESS] ID de anúncio inválido ou ausente. Devolvendo HTML de fallback imediatamente.`);
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    return res.end(html);
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex' });
+    return res.end('Listing not found');
   }
 
   const projectId = 'navlink-489413';
   const firestoreDatabaseId = 'ai-studio-boatmarket-b1c69205-2a63-42a8-922c-14b64e4cb382';
-  let adDataEx: { title?: string; description?: string; images?: string[]; imageUrl?: string; price?: number | string; city?: string; country?: string } | null = null;
+  let adDataEx: { title?: string; description?: string; images?: string[]; imageUrl?: string; price?: number | string; city?: string; country?: string; category?: string; status?: string; adStatus?: string; isHidden?: boolean; isArchived?: boolean; expirationDate?: string } | null = null;
 
   // --- MÉTODO 1: Chamada via REST API pública do Firestore ---
   // Vantagem extrema: Não precisa de credenciais de conta de serviço (FIREBASE_SERVICE_ACCOUNT) nas variáveis da Vercel
@@ -121,6 +121,12 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
           price: getStringValue(fields.price),
           city: getStringValue(fields.city),
           country: getStringValue(fields.country),
+          category: getStringValue(fields.category),
+          status: getStringValue(fields.status),
+          adStatus: getStringValue(fields.adStatus),
+          isHidden: fields.isHidden?.booleanValue === true,
+          isArchived: fields.isArchived?.booleanValue === true,
+          expirationDate: fields.expirationDate?.timestampValue,
           images: getArrayValues(fields.images)
         };
         console.log(`[SEO SERVERLESS] Dados extraídos com sucesso do Firestore REST API para o anúncio "${adDataEx.title}"`);
@@ -175,6 +181,12 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
             price: adData.price,
             city: adData.city,
             country: adData.country,
+            category: adData.category,
+            status: adData.status,
+            adStatus: adData.adStatus,
+            isHidden: adData.isHidden,
+            isArchived: adData.isArchived,
+            expirationDate: adData.expirationDate?.toDate?.().toISOString(),
             images: adData.images
           };
           console.log(`[SEO SERVERLESS] Dados obtidos com sucesso através do fallback do Firebase Admin SDK.`);
@@ -190,8 +202,17 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
   // Se nenhum dos métodos conseguiu recuperar os dados do anúncio, retornamos o html estático
   if (!adDataEx) {
     console.warn(`[SEO SERVERLESS] Não foi possível ler o anúncio ${adId} por nenhum método. Entregando HTML padrão.`);
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    return res.end(html);
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex' });
+    return res.end('Listing not found');
+  }
+
+  const isSold = adDataEx.status === 'sold' || adDataEx.adStatus === 'sold';
+  const isApproved = adDataEx.status === 'approved' || adDataEx.status === 'active';
+  const expiredAt = adDataEx.expirationDate ? new Date(adDataEx.expirationDate) : null;
+  if ((!isApproved && !isSold) || adDataEx.isHidden || adDataEx.isArchived ||
+      (!isSold && (adDataEx.status === 'expired' || adDataEx.status === 'archived' || adDataEx.adStatus === 'expired' || adDataEx.adStatus === 'archived' || (expiredAt && expiredAt <= new Date())))) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex' });
+    return res.end('Listing not found');
   }
 
   // 5. Preparar as variáveis e os metadados dinâmicos para a injeção
@@ -236,7 +257,7 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
     console.log(`[SEO SERVERLESS] Nenhuma imagem pública válida encontrada (provável Base64 ou nula). Usando imagem padrão: ${adImage}`);
   }
 
-  const canonicalHost = 'connectboat.co.uk';
+  const canonicalHost = 'www.connectboat.co.uk';
   const adUrl = `https://${canonicalHost}${pathname}`;
 
   console.log(`[SEO SERVERLESS] Preparando injeção. Título: "${title}", Imagem: "${adImage}", URL: "${adUrl}"`);

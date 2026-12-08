@@ -56,11 +56,5 @@
       "source": "/((?!api/|sitemap\\.xml|robots\\.txt|.*\\..*).*)",
       "destination": "/"
     }
-  ],
-  "crons": [
-    {
-      "path": "/api/sitemap",
-      "schedule": "15 2 * * *"
-    }
   ]
 }

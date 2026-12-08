@@ -46,110 +46,23 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
 
   // Base static items
   const items: SitemapItem[] = [
-    { loc: 'https://connectboat.co.uk/', lastmod: currentDateStr, changefreq: 'daily', priority: '1.0' },
-    { loc: 'https://connectboat.co.uk/faq', lastmod: currentDateStr, changefreq: 'monthly', priority: '0.8' },
-    { loc: 'https://connectboat.co.uk/pricing', lastmod: currentDateStr, changefreq: 'monthly', priority: '0.8' },
-    { loc: 'https://connectboat.co.uk/boats-for-hire', lastmod: currentDateStr, changefreq: 'daily', priority: '0.9' },
-    { loc: 'https://connectboat.co.uk/suggestions', lastmod: currentDateStr, changefreq: 'monthly', priority: '0.6' },
-    { loc: 'https://connectboat.co.uk/terms', lastmod: currentDateStr, changefreq: 'monthly', priority: '0.5' },
-    { loc: 'https://connectboat.co.uk/privacy', lastmod: currentDateStr, changefreq: 'monthly', priority: '0.5' },
-    { loc: 'https://connectboat.co.uk/cookie-policy', lastmod: currentDateStr, changefreq: 'monthly', priority: '0.5' },
-    { loc: 'https://connectboat.co.uk/photos', lastmod: currentDateStr, changefreq: 'weekly', priority: '0.7' },
-    { loc: 'https://connectboat.co.uk/links', lastmod: currentDateStr, changefreq: 'monthly', priority: '0.4' },
-    { loc: 'https://connectboat.co.uk/report', lastmod: currentDateStr, changefreq: 'monthly', priority: '0.3' }
+    { loc: 'https://www.connectboat.co.uk/', lastmod: currentDateStr, changefreq: 'daily', priority: '1.0' },
+    { loc: 'https://www.connectboat.co.uk/faq', lastmod: currentDateStr, changefreq: 'monthly', priority: '0.8' },
+    { loc: 'https://www.connectboat.co.uk/pricing', lastmod: currentDateStr, changefreq: 'monthly', priority: '0.8' },
+    { loc: 'https://www.connectboat.co.uk/boats-for-hire', lastmod: currentDateStr, changefreq: 'daily', priority: '0.9' },
+    { loc: 'https://www.connectboat.co.uk/cheap-boats', lastmod: currentDateStr, changefreq: 'daily', priority: '0.8' },
+    { loc: 'https://www.connectboat.co.uk/advertise', lastmod: currentDateStr, changefreq: 'monthly', priority: '0.7' },
+    { loc: 'https://www.connectboat.co.uk/brokers', lastmod: currentDateStr, changefreq: 'monthly', priority: '0.7' },
+    { loc: 'https://www.connectboat.co.uk/suggestions', lastmod: currentDateStr, changefreq: 'monthly', priority: '0.6' },
+    { loc: 'https://www.connectboat.co.uk/terms', lastmod: currentDateStr, changefreq: 'monthly', priority: '0.5' },
+    { loc: 'https://www.connectboat.co.uk/privacy', lastmod: currentDateStr, changefreq: 'monthly', priority: '0.5' },
+    { loc: 'https://www.connectboat.co.uk/cookie-policy', lastmod: currentDateStr, changefreq: 'monthly', priority: '0.5' },
+    { loc: 'https://www.connectboat.co.uk/events', lastmod: currentDateStr, changefreq: 'weekly', priority: '0.7' },
+    { loc: 'https://www.connectboat.co.uk/links', lastmod: currentDateStr, changefreq: 'monthly', priority: '0.4' },
+    { loc: 'https://www.connectboat.co.uk/report', lastmod: currentDateStr, changefreq: 'monthly', priority: '0.3' }
   ];
 
   let ads: { id: string; title: string; lastmod: string }[] = [];
-
-  // --- AUTOMATIC LISTING EXPIRY ---
-  // Reuses this existing Serverless Function so the Hobby plan stays within
-  // the 12-function deployment limit. No listing is deleted: expired listings
-  // are retained for history and future renewal.
-  try {
-    console.log('[LISTING EXPIRY] Checking for expired approved listings...');
-
-    if (!admin.apps.length) {
-      const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT;
-
-      if (serviceAccountJson) {
-        try {
-          const serviceAccount = JSON.parse(serviceAccountJson);
-
-          if (typeof serviceAccount.private_key === 'string') {
-            serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, '\n');
-          }
-
-          admin.initializeApp({
-            credential: admin.credential.cert(serviceAccount),
-            projectId: projectId,
-          });
-        } catch (e) {
-          console.warn('[LISTING EXPIRY] Could not parse FIREBASE_SERVICE_ACCOUNT as JSON. Falling back to project credentials.');
-          admin.initializeApp({ projectId: projectId });
-        }
-      } else {
-        admin.initializeApp({ projectId: projectId });
-      }
-    }
-
-    const expiryDb = admin.firestore();
-
-    if (firestoreDatabaseId) {
-      try {
-        expiryDb.settings({ databaseId: firestoreDatabaseId });
-      } catch (settingsError) {
-        console.warn('[LISTING EXPIRY] Firestore database settings already initialised or unavailable:', settingsError);
-      }
-    }
-
-    const now = admin.firestore.Timestamp.now();
-
-    // Query only by expirationDate to avoid requiring a new composite index.
-    // Status is filtered safely in memory before any write.
-    const expiredCandidates = await expiryDb
-      .collection('ads')
-      .where('expirationDate', '<=', now)
-      .limit(500)
-      .get();
-
-    const eligibleExpiredDocs = expiredCandidates.docs.filter((docSnap) => {
-      const data = docSnap.data();
-
-      return (
-        data.status === 'approved' &&
-        data.adStatus !== 'expired' &&
-        data.adStatus !== 'archived' &&
-        data.adStatus !== 'sold'
-      );
-    });
-
-    if (eligibleExpiredDocs.length > 0) {
-      const batch = expiryDb.batch();
-
-      for (const docSnap of eligibleExpiredDocs) {
-        batch.update(docSnap.ref, {
-          status: 'expired',
-          adStatus: 'expired',
-          isFeatured: false,
-          awaitingAdminActivation: false,
-          awaitingAdminApproval: false,
-          expiredAt: admin.firestore.FieldValue.serverTimestamp(),
-          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-        });
-      }
-
-      await batch.commit();
-
-      console.log(
-        `[LISTING EXPIRY] Expired ${eligibleExpiredDocs.length} listing(s).`
-      );
-    } else {
-      console.log('[LISTING EXPIRY] No listings needed to be expired.');
-    }
-  } catch (expiryError) {
-    // Sitemap must still be served even if the expiry maintenance task fails.
-    console.error('[LISTING EXPIRY] Expiry check failed:', expiryError);
-  }
 
   // --- METHOD 1: Fetch via public Firestore runQuery REST API (POST) ---
   try {
@@ -164,18 +77,9 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
             allDescendants: false
           }
         ],
-        where: {
-          fieldFilter: {
-            field: {
-              fieldPath: 'status'
-            },
-            op: 'EQUAL',
-            value: {
-              stringValue: 'approved'
-            }
-          }
-        },
-        limit: 1000
+        // Read-only full collection scan: status/adStatus variants are filtered
+        // below so sold listings remain eligible while drafts and hidden ads do not.
+        limit: 5000
       }
     };
     
@@ -199,6 +103,17 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
             const fields = doc.fields || {};
             const adId = name.split('/').pop() || '';
             const title = fields.title?.stringValue || '';
+            const status = fields.status?.stringValue || '';
+            const adStatus = fields.adStatus?.stringValue || '';
+            const description = fields.description?.stringValue || '';
+            const hidden = fields.isHidden?.booleanValue === true;
+            const archived = fields.isArchived?.booleanValue === true;
+            const deleted = fields.deleted?.booleanValue === true || fields.isDeleted?.booleanValue === true;
+            const expirationDate = fields.expirationDate?.timestampValue;
+            const isApprovedOrSold = status === 'approved' || status === 'active' || status === 'sold' || adStatus === 'sold';
+            const isSold = status === 'sold' || adStatus === 'sold';
+            const isExpired = status === 'expired' || adStatus === 'expired' || status === 'archived' || adStatus === 'archived';
+            const hasUsefulContent = Boolean(description.trim() || fields.imageUrl?.stringValue || fields.images?.arrayValue?.values?.length);
             
             // Get lastmod date from createdAt or updatedAt timestamp
             let adDate = currentDateStr;
@@ -207,7 +122,11 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
               adDate = timestampValue.split('T')[0];
             }
             
-            if (adId && title) {
+            const isPublic = isSold
+              ? status === 'sold' || adStatus === 'sold'
+              : isApprovedOrSold && !isExpired && (!expirationDate || new Date(expirationDate).getTime() > Date.now());
+
+            if (adId && title && isPublic && !hidden && !archived && !deleted && hasUsefulContent) {
               ads.push({ id: adId, title, lastmod: adDate });
             }
           }
@@ -258,10 +177,20 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
         }
       }
 
-      const adsSnap = await db.collection('ads').where('status', '==', 'approved').get();
+      const adsSnap = await db.collection('ads').limit(5000).get();
       adsSnap.forEach(adDoc => {
         const adData = adDoc.data();
-        if (adData) {
+        const status = adData?.status;
+        const adStatus = adData?.adStatus;
+        const isSold = status === 'sold' || adStatus === 'sold';
+        const isApproved = status === 'approved' || status === 'active';
+        const expirationDate = adData?.expirationDate?.toDate?.() || (adData?.expirationDate ? new Date(adData.expirationDate) : null);
+        const useful = Boolean(adData?.description?.trim() || adData?.imageUrl || adData?.images?.length);
+        const isPublic = isSold
+          ? status === 'sold' || adStatus === 'sold'
+          : isApproved && adData?.adStatus !== 'expired' && adData?.adStatus !== 'archived' && status !== 'expired' && status !== 'archived' && (!expirationDate || expirationDate > new Date());
+        if (adData && isPublic && !adData.isHidden && !adData.isArchived && !adData.deleted && !adData.isDeleted &&
+            useful) {
           let adDate = currentDateStr;
           if (adData.createdAt) {
             if (adData.createdAt.toDate && typeof adData.createdAt.toDate === 'function') {
@@ -289,7 +218,7 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
   let adsCount = 0;
   for (const ad of ads) {
     const slug = generateSlug(ad.title);
-    const loc = `https://connectboat.co.uk/anuncio/${slug ? `${slug}-` : ''}${ad.id}`;
+    const loc = `https://www.connectboat.co.uk/anuncio/${slug ? `${slug}-` : ''}${ad.id}`;
     items.push({
       loc,
       lastmod: ad.lastmod,
