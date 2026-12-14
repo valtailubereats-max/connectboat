@@ -1,7 +1,9 @@
 import { IncomingMessage, ServerResponse } from 'http';
 import fs from 'fs';
 import path from 'path';
-import * as admin from 'firebase-admin';
+import admin from 'firebase-admin';
+import { getAdUrl, isPubliclyIndexableAd, isUnitedKingdomCountry } from '../src/utils';
+import { normalizeDescription } from '../src/utils/textFormatter';
 
 // Helper interface for our dynamic parsing
 interface VercelRequest extends IncomingMessage {
@@ -98,7 +100,8 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
 
   const projectId = 'navlink-489413';
   const firestoreDatabaseId = 'ai-studio-boatmarket-b1c69205-2a63-42a8-922c-14b64e4cb382';
-  let adDataEx: { title?: string; description?: string; images?: string[]; imageUrl?: string; price?: number | string; city?: string; country?: string; category?: string; status?: string; adStatus?: string; isHidden?: boolean; isArchived?: boolean; expirationDate?: string } | null = null;
+  let adDataEx: { title?: string; description?: string; images?: string[]; imageUrl?: string; price?: number | string; city?: string; country?: string; category?: string; status?: string; adStatus?: string; isHidden?: boolean; isArchived?: boolean; deleted?: boolean; isDeleted?: boolean; expirationDate?: string } | null = null;
+  let firestoreUnavailable = false;
 
   // --- MÉTODO 1: Chamada via REST API pública do Firestore ---
   // Vantagem extrema: Não precisa de credenciais de conta de serviço (FIREBASE_SERVICE_ACCOUNT) nas variáveis da Vercel
@@ -126,15 +129,21 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
           adStatus: getStringValue(fields.adStatus),
           isHidden: fields.isHidden?.booleanValue === true,
           isArchived: fields.isArchived?.booleanValue === true,
+          deleted: fields.deleted?.booleanValue === true,
+          isDeleted: fields.isDeleted?.booleanValue === true,
           expirationDate: fields.expirationDate?.timestampValue,
           images: getArrayValues(fields.images)
         };
         console.log(`[SEO SERVERLESS] Dados extraídos com sucesso do Firestore REST API para o anúncio "${adDataEx.title}"`);
+      } else {
+        firestoreUnavailable = true;
       }
     } else {
+      firestoreUnavailable = restRes.status !== 404;
       console.warn(`[SEO SERVERLESS] Firestore REST API retornou erro ${restRes.status}. Tentando fallback de SDK.`);
     }
   } catch (err) {
+    firestoreUnavailable = true;
     console.error("[SEO SERVERLESS] Erro na requisição REST API do Firestore:", err);
   }
 
@@ -186,6 +195,8 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
             adStatus: adData.adStatus,
             isHidden: adData.isHidden,
             isArchived: adData.isArchived,
+            deleted: adData.deleted,
+            isDeleted: adData.isDeleted,
             expirationDate: adData.expirationDate?.toDate?.().toISOString(),
             images: adData.images
           };
@@ -195,6 +206,7 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
         console.warn(`[SEO SERVERLESS] O anúncio não existe no Firestore clássico através da SDK de admin.`);
       }
     } catch (err) {
+      firestoreUnavailable = true;
       console.error("[SEO SERVERLESS] Erro crítico no fallback da SDK Firebase Admin:", err);
     }
   }
@@ -202,15 +214,19 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
   // Se nenhum dos métodos conseguiu recuperar os dados do anúncio, retornamos o html estático
   if (!adDataEx) {
     console.warn(`[SEO SERVERLESS] Não foi possível ler o anúncio ${adId} por nenhum método. Entregando HTML padrão.`);
+    if (firestoreUnavailable) {
+      res.writeHead(503, {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Retry-After': '30',
+        'Cache-Control': 'no-store',
+      });
+      return res.end('Listing temporarily unavailable. Please retry shortly.');
+    }
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex' });
     return res.end('Listing not found');
   }
 
-  const isSold = adDataEx.status === 'sold' || adDataEx.adStatus === 'sold';
-  const isApproved = adDataEx.status === 'approved' || adDataEx.status === 'active';
-  const expiredAt = adDataEx.expirationDate ? new Date(adDataEx.expirationDate) : null;
-  if ((!isApproved && !isSold) || adDataEx.isHidden || adDataEx.isArchived ||
-      (!isSold && (adDataEx.status === 'expired' || adDataEx.status === 'archived' || adDataEx.adStatus === 'expired' || adDataEx.adStatus === 'archived' || (expiredAt && expiredAt <= new Date())))) {
+  if (!isPubliclyIndexableAd(adDataEx)) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex' });
     return res.end('Listing not found');
   }
@@ -218,12 +234,11 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
   // 5. Preparar as variáveis e os metadados dinâmicos para a injeção
   const rawTitle = adDataEx.title || 'Listing';
   const countryVal = adDataEx.country || 'United Kingdom';
-  const rawLocation = adDataEx.city ? ` - ${adDataEx.city}, ${countryVal}` : '';
-  const title = escapeHtml(`${rawTitle}${rawLocation} | ConnectBoat`);
-  
+  const rawLocation = adDataEx.city || 'United Kingdom';
+  const title = escapeHtml(`${rawTitle} - ${rawLocation} | ConnectBoat`);
+  const rawDescription = normalizeDescription(adDataEx.description) || 'Check out this boat & marine listing on ConnectBoat!';
   const description = escapeHtml(
-    (adDataEx.description || 'Check out this boat & marine listing on ConnectBoat!').substring(0, 160) + 
-    ((adDataEx.description || '').length > 160 ? '...' : '')
+    rawDescription.substring(0, 160) + (rawDescription.length > 160 ? '...' : '')
   );
   
   let adImage = '';
@@ -257,34 +272,53 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
     console.log(`[SEO SERVERLESS] Nenhuma imagem pública válida encontrada (provável Base64 ou nula). Usando imagem padrão: ${adImage}`);
   }
 
-  const canonicalHost = 'www.connectboat.co.uk';
-  const adUrl = `https://${canonicalHost}${pathname}`;
+  const adUrl = `https://www.connectboat.co.uk${getAdUrl({ id: adId, title: rawTitle })}`;
 
   console.log(`[SEO SERVERLESS] Preparando injeção. Título: "${title}", Imagem: "${adImage}", URL: "${adUrl}"`);
 
   // 6. Gerar e injetar os blocos de tags dinâmicas no Header da página
   const metaTags = `
-  <title>${title}</title>
-  <meta name="description" content="${description}" />
-  <link rel="canonical" href="${adUrl}" />
-  <meta property="og:url" content="${adUrl}" />
-  <meta property="og:title" content="${title}" />
-  <meta property="og:description" content="${description}" />
-  <meta property="og:image" content="${escapeHtml(adImage)}" />
-  <meta property="og:type" content="website" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="${title}" />
-  <meta name="twitter:description" content="${description}" />
-  <meta name="twitter:image" content="${escapeHtml(adImage)}" />
+  <title data-rh="true">${title}</title>
+  <meta name="description" content="${description}" data-rh="true" />
+  <meta name="robots" content="index, follow" data-rh="true" />
+  <link rel="canonical" href="${adUrl}" data-rh="true" />
+  <meta property="og:url" content="${adUrl}" data-rh="true" />
+  <meta property="og:site_name" content="ConnectBoat" data-rh="true" />
+  <meta property="og:title" content="${escapeHtml(`${rawTitle} | ConnectBoat`)}" data-rh="true" />
+  <meta property="og:description" content="${description}" data-rh="true" />
+  <meta property="og:image" content="${escapeHtml(adImage)}" data-rh="true" />
+  <meta property="og:type" content="product" data-rh="true" />
+  <meta name="twitter:card" content="summary_large_image" data-rh="true" />
+  <meta name="twitter:title" content="${escapeHtml(`${rawTitle} | ConnectBoat`)}" data-rh="true" />
+  <meta name="twitter:description" content="${description}" data-rh="true" />
+  <meta name="twitter:image" content="${escapeHtml(adImage)}" data-rh="true" />
+  ${adDataEx.price ? `<meta property="product:price:amount" content="${escapeHtml(String(adDataEx.price))}" data-rh="true" />` : ''}
+  ${adDataEx.price ? `<meta property="product:price:currency" content="${isUnitedKingdomCountry(countryVal) ? 'GBP' : 'EUR'}" data-rh="true" />` : ''}
 `;
 
-  // Remover tags antigas no HTML original (como títulos duplicados ou tags default de templates) para evitar poluição visual e meta conflitos
+  // Remove generic template metadata so each listing has one authoritative value.
   html = html.replace(/<title>[^]*?<\/title>/gi, '');
+  html = html.replace(/<link\b(?=[^>]*\brel=["']canonical["'])[^>]*>/gi, '');
+  html = html.replace(/<meta\b(?=[^>]*\bname=["']description["'])[^>]*>/gi, '');
+  html = html.replace(/<meta\b(?=[^>]*\bname=["']robots["'])[^>]*>/gi, '');
   html = html.replace(/<meta property="og:[^]*?\/>/gi, '');
   html = html.replace(/<meta name="twitter:[^]*?\/>/gi, '');
 
   // Inserir as novas tags otimizadas imediatamente abaixo da abertura da tag <head>
   html = html.replace(/<head>/i, `<head>${metaTags}`);
+
+  const priceMarkup = adDataEx.price !== undefined && adDataEx.price !== null && String(adDataEx.price).trim()
+    ? `<p class="seo-listing-price">Price: ${escapeHtml(String(adDataEx.price))}</p>`
+    : '';
+  const locationMarkup = [adDataEx.city, countryVal].filter(Boolean).map(escapeHtml).join(', ');
+  const imageMarkup = adImage
+    ? `<img src="${escapeHtml(adImage)}" alt="${escapeHtml(rawTitle)}" />`
+    : '';
+  const listingMarkup = `<main class="seo-listing-content"><article><h1>${escapeHtml(rawTitle)}</h1>${locationMarkup ? `<p>${locationMarkup}</p>` : ''}${priceMarkup}${imageMarkup}<p>${escapeHtml(rawDescription)}</p></article></main>`;
+  html = html.replace(
+    /(<div\b[^>]*\bid=["']root["'][^>]*>)[\s\S]*?(<\/div>)/i,
+    (_match, rootOpen: string, rootClose: string) => `${rootOpen}<noscript>${listingMarkup}</noscript>${rootClose}`
+  );
 
   console.log(`[SEO SERVERLESS] Tags de Open Graph / Twitter Cards injetadas com sucesso!`);
 

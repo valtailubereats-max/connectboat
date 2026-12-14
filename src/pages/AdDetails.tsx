@@ -13,7 +13,7 @@ import {
 import { db, getDocWithCacheFallback, getDocsWithCacheFallback, parseFirestoreDate, handleFirestoreError, OperationType } from '../firebase';
 import { Ad, UserProfile, Review, getRegionForCity } from '../types';
 import { useAuth } from '../context/AuthContext';
-import { formatPrice, getAdUrl, extractIdFromSlug, getAdLocationLabel } from '../utils';
+import { formatPrice, getAdUrl, extractIdFromSlug, getAdLocationLabel, isPubliclyIndexableAd, isUnitedKingdomCountry } from '../utils';
 import { formatDistanceToNow } from 'date-fns';
 import { enGB } from 'date-fns/locale';
 import ReviewModal from '../components/ReviewModal';
@@ -1269,6 +1269,8 @@ const AdDetails = () => {
   const currentMedia = mediaItems[validMediaIndex] || mediaItems[0];
 
   const normalizedDescription = normalizeDescription(ad.description);
+  const seoDescription = normalizedDescription || 'Check out this boat & marine listing on ConnectBoat!';
+  const seoDescriptionSnippet = seoDescription.substring(0, 160);
 
   // Only collapse the description when "More From This Seller" is present.
   const shouldCollapseDescription = sellerAds.length > 0;
@@ -1326,20 +1328,20 @@ const AdDetails = () => {
       {ad && (
         <Helmet>
           <title>{ad.title} - {ad.city || 'United Kingdom'} | ConnectBoat</title>
-          <meta name="description" content={normalizedDescription.substring(0, 160)} />
-          <meta name="robots" content="index, follow" />
-          <link rel="canonical" href={`https://www.connectboat.co.uk${getAdUrl(ad)}`} />
+          <meta name="description" content={seoDescriptionSnippet} />
+          <meta name="robots" content={isPubliclyIndexableAd(ad) ? 'index, follow' : 'noindex, nofollow'} />
+          {isPubliclyIndexableAd(ad) && <link rel="canonical" href={`https://www.connectboat.co.uk${getAdUrl(ad)}`} />}
           <meta property="og:type" content="product" />
           <meta property="og:site_name" content="ConnectBoat" />
           <meta property="og:url" content={`https://www.connectboat.co.uk${getAdUrl(ad)}`} />
           <meta property="og:title" content={`${ad.title} | ConnectBoat`} />
-          <meta property="og:description" content={normalizedDescription.substring(0, 160)} />
+          <meta property="og:description" content={seoDescriptionSnippet} />
           <meta property="og:image" content={images[0] || ad.imageUrl || 'https://connectboat.co.uk/api/og-image'} />
           {ad.price && <meta property="product:price:amount" content={String(ad.price)} />}
-          {ad.price && <meta property="product:price:currency" content={ad.country === 'Reino Unido' ? 'GBP' : 'EUR'} />}
+          {ad.price && <meta property="product:price:currency" content={isUnitedKingdomCountry(ad.country) ? 'GBP' : 'EUR'} />}
           <meta name="twitter:card" content="summary_large_image" />
           <meta name="twitter:title" content={`${ad.title} | ConnectBoat`} />
-          <meta name="twitter:description" content={normalizedDescription.substring(0, 160)} />
+          <meta name="twitter:description" content={seoDescriptionSnippet} />
           <meta name="twitter:image" content={images[0] || ad.imageUrl || 'https://connectboat.co.uk/api/og-image'} />
           <script type="application/ld+json">
             {JSON.stringify({
@@ -1354,7 +1356,7 @@ const AdDetails = () => {
               "offers": {
                 "@type": "Offer",
                 "url": `https://www.connectboat.co.uk${getAdUrl(ad)}`,
-                "priceCurrency": ad.country === 'Reino Unido' ? 'GBP' : 'EUR',
+              "priceCurrency": isUnitedKingdomCountry(ad.country) ? 'GBP' : 'EUR',
                 "price": ad.price || 0,
                 "itemCondition": ad.condition === 'Novo' ? "https://schema.org/NewCondition" : "https://schema.org/UsedCondition",
                 "availability": (ad.status === 'active' && ad.adStatus !== 'sold') ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
