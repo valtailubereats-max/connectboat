@@ -1,5 +1,6 @@
 import { IncomingMessage, ServerResponse } from 'http';
 import * as admin from 'firebase-admin';
+import { getAdUrl, isPubliclyIndexableAd } from '../src/utils';
 
 // Helper interface for our dynamic parsing
 interface VercelRequest extends IncomingMessage {
@@ -14,17 +15,6 @@ function escapeXml(text: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;');
-}
-
-function generateSlug(title: string): string {
-  if (!title) return '';
-  return title
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^\w\s-]/g, '')
-    .trim()
-    .replace(/[-\s]+/g, '-');
 }
 
 export default async function handler(req: VercelRequest, res: ServerResponse) {
@@ -63,6 +53,7 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
   ];
 
   let ads: { id: string; title: string; lastmod: string }[] = [];
+  let collectionReadSucceeded = false;
 
   // --- METHOD 1: Fetch via public Firestore runQuery REST API (POST) ---
   try {
@@ -96,6 +87,7 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
       console.log(`[DYNAMIC SITEMAP] REST API response is array of size: ${Array.isArray(data) ? data.length : typeof data}`);
       
       if (Array.isArray(data)) {
+        collectionReadSucceeded = true;
         for (const result of data) {
           if (result && result.document) {
             const doc = result.document;
@@ -106,32 +98,32 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
             const status = fields.status?.stringValue || '';
             const adStatus = fields.adStatus?.stringValue || '';
             const description = fields.description?.stringValue || '';
-            const hidden = fields.isHidden?.booleanValue === true;
-            const archived = fields.isArchived?.booleanValue === true;
-            const deleted = fields.deleted?.booleanValue === true || fields.isDeleted?.booleanValue === true;
-            const expirationDate = fields.expirationDate?.timestampValue;
-            const isApprovedOrSold = status === 'approved' || status === 'active' || status === 'sold' || adStatus === 'sold';
-            const isSold = status === 'sold' || adStatus === 'sold';
-            const isExpired = status === 'expired' || adStatus === 'expired' || status === 'archived' || adStatus === 'archived';
             const hasUsefulContent = Boolean(description.trim() || fields.imageUrl?.stringValue || fields.images?.arrayValue?.values?.length);
-            
-            // Get lastmod date from createdAt or updatedAt timestamp
+            const isPublic = isPubliclyIndexableAd({
+              status,
+              adStatus,
+              isHidden: fields.isHidden?.booleanValue === true,
+              isArchived: fields.isArchived?.booleanValue === true,
+              deleted: fields.deleted?.booleanValue === true,
+              isDeleted: fields.isDeleted?.booleanValue === true,
+              expirationDate: fields.expirationDate?.timestampValue,
+            });
+
+            // Prefer the most recent ad update timestamp for lastmod.
             let adDate = currentDateStr;
-            const timestampValue = fields.createdAt?.timestampValue || fields.updatedAt?.timestampValue;
+            const timestampValue = fields.updatedAt?.timestampValue || fields.createdAt?.timestampValue;
             if (timestampValue && typeof timestampValue === 'string') {
               adDate = timestampValue.split('T')[0];
             }
-            
-            const isPublic = isSold
-              ? status === 'sold' || adStatus === 'sold'
-              : isApprovedOrSold && !isExpired && (!expirationDate || new Date(expirationDate).getTime() > Date.now());
 
-            if (adId && title && isPublic && !hidden && !archived && !deleted && hasUsefulContent) {
+            if (adId && title && isPublic && hasUsefulContent) {
               ads.push({ id: adId, title, lastmod: adDate });
             }
           }
         }
         console.log(`[DYNAMIC SITEMAP] Successfully parsed ${ads.length} approved ads from Firestore REST API.`);
+      } else {
+        console.warn('[DYNAMIC SITEMAP] REST API returned an unexpected response; trying Firebase Admin SDK.');
       }
     } else {
       const errorText = await restRes.text().catch(() => '');
@@ -142,7 +134,7 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
   }
 
   // --- METHOD 2 (FALLBACK): Fetch via Firebase Admin SDK ---
-  if (ads.length === 0) {
+  if (!collectionReadSucceeded) {
     try {
       console.log(`[DYNAMIC SITEMAP] Fallback execution with SDK Firebase Admin...`);
       
@@ -178,27 +170,20 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
       }
 
       const adsSnap = await db.collection('ads').limit(5000).get();
+      collectionReadSucceeded = true;
       adsSnap.forEach(adDoc => {
         const adData = adDoc.data();
-        const status = adData?.status;
-        const adStatus = adData?.adStatus;
-        const isSold = status === 'sold' || adStatus === 'sold';
-        const isApproved = status === 'approved' || status === 'active';
-        const expirationDate = adData?.expirationDate?.toDate?.() || (adData?.expirationDate ? new Date(adData.expirationDate) : null);
         const useful = Boolean(adData?.description?.trim() || adData?.imageUrl || adData?.images?.length);
-        const isPublic = isSold
-          ? status === 'sold' || adStatus === 'sold'
-          : isApproved && adData?.adStatus !== 'expired' && adData?.adStatus !== 'archived' && status !== 'expired' && status !== 'archived' && (!expirationDate || expirationDate > new Date());
-        if (adData && isPublic && !adData.isHidden && !adData.isArchived && !adData.deleted && !adData.isDeleted &&
-            useful) {
+        if (adData && isPubliclyIndexableAd(adData) && useful) {
           let adDate = currentDateStr;
-          if (adData.createdAt) {
-            if (adData.createdAt.toDate && typeof adData.createdAt.toDate === 'function') {
-              adDate = adData.createdAt.toDate().toISOString().split('T')[0];
-            } else if (typeof adData.createdAt === 'string') {
-              adDate = adData.createdAt.split('T')[0];
-            } else if (adData.createdAt.seconds) {
-              adDate = new Date(adData.createdAt.seconds * 1000).toISOString().split('T')[0];
+          const timestamp = adData.updatedAt || adData.createdAt;
+          if (timestamp) {
+            if (timestamp.toDate && typeof timestamp.toDate === 'function') {
+              adDate = timestamp.toDate().toISOString().split('T')[0];
+            } else if (typeof timestamp === 'string') {
+              adDate = timestamp.split('T')[0];
+            } else if (timestamp.seconds) {
+              adDate = new Date(timestamp.seconds * 1000).toISOString().split('T')[0];
             }
           }
           ads.push({
@@ -214,11 +199,19 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
     }
   }
 
+  if (!collectionReadSucceeded) {
+    res.writeHead(503, {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Retry-After': '30',
+      'Cache-Control': 'no-store',
+    });
+    return res.end('Sitemap temporarily unavailable. Please retry shortly.');
+  }
+
   // Process and append ads to items list
   let adsCount = 0;
   for (const ad of ads) {
-    const slug = generateSlug(ad.title);
-    const loc = `https://www.connectboat.co.uk/anuncio/${slug ? `${slug}-` : ''}${ad.id}`;
+    const loc = `https://www.connectboat.co.uk${getAdUrl({ id: ad.id, title: ad.title })}`;
     items.push({
       loc,
       lastmod: ad.lastmod,

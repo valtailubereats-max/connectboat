@@ -7,6 +7,13 @@
       "maxDuration": 60
     }
   },
+  "redirects": [
+    {
+      "source": "/listing/:slugAndId",
+      "destination": "/anuncio/:slugAndId",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/og-image.png",
@@ -46,10 +53,6 @@
     },
     {
       "source": "/anuncio/:slugAndId",
-      "destination": "/api/seo?slugAndId=:slugAndId"
-    },
-    {
-      "source": "/listing/:slugAndId",
       "destination": "/api/seo?slugAndId=:slugAndId"
     },
     {

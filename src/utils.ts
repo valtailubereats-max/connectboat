@@ -53,6 +53,28 @@ export const getAdUrl = (ad: { id: string; title: string }): string => {
   return `/anuncio/${slug ? `${slug}-` : ''}${ad.id}`;
 };
 
+export const isUnitedKingdomCountry = (country?: string | null): boolean =>
+  !country?.trim() || ['united kingdom', 'reino unido', 'uk', 'gb', 'great britain'].includes(country.trim().toLowerCase());
+
+export const isPubliclyIndexableAd = (ad: {
+  status?: string;
+  adStatus?: string;
+  isHidden?: boolean;
+  isArchived?: boolean;
+  deleted?: boolean;
+  isDeleted?: boolean;
+  expirationDate?: unknown;
+}): boolean => {
+  const status = (ad.status || '').toLowerCase();
+  const adStatus = (ad.adStatus || '').toLowerCase();
+  const sold = status === 'sold' || adStatus === 'sold';
+  if (ad.isHidden || ad.isArchived || ad.deleted || ad.isDeleted) return false;
+  if ((!sold && !['approved', 'active'].includes(status)) || ['expired', 'archived', 'deleted', 'hidden'].includes(status) || ['expired', 'archived', 'deleted', 'hidden'].includes(adStatus)) return false;
+  const expiration = ad.expirationDate as any;
+  const expiryDate = expiration?.toDate?.() ?? (expiration ? new Date(expiration as string | number) : null);
+  return sold || !expiryDate || Number.isNaN(expiryDate.getTime()) || expiryDate.getTime() > Date.now();
+};
+
 export const extractIdFromSlug = (param: string | undefined): string => {
   if (!param) return '';
   const parts = param.split('-');
