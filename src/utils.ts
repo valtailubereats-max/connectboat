@@ -1,5 +1,5 @@
-import { parsePrice } from './utils/textUtils';
-import { getRegionForCity } from './types';
+import { parsePrice } from './utils/textUtils.js';
+import { getRegionForCity } from './types.js';
 
 export { parsePrice };
 
