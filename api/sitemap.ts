@@ -1,6 +1,6 @@
 import { IncomingMessage, ServerResponse } from 'http';
 import * as admin from 'firebase-admin';
-import { getAdUrl, isPubliclyIndexableAd } from '../src/utils.ts';
+import { getAdUrl, isPubliclyIndexableAd } from '../src/utils.js';
 
 // Helper interface for our dynamic parsing
 interface VercelRequest extends IncomingMessage {

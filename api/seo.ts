@@ -2,8 +2,8 @@ import { IncomingMessage, ServerResponse } from 'http';
 import fs from 'fs';
 import path from 'path';
 import admin from 'firebase-admin';
-import { getAdUrl, isPubliclyIndexableAd, isUnitedKingdomCountry } from '../src/utils.ts';
-import { normalizeDescription } from '../src/utils/textFormatter.ts';
+import { getAdUrl, isPubliclyIndexableAd, isUnitedKingdomCountry } from '../src/utils.js';
+import { normalizeDescription } from '../src/utils/textFormatter.js';
 
 // Helper interface for our dynamic parsing
 interface VercelRequest extends IncomingMessage {
