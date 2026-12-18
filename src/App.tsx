@@ -46,7 +46,8 @@ import { InstallButton } from './components/InstallButton';
 import AdminManualTecnico from './pages/AdminManualTecnico';
 import AdminBannerEditor from './pages/AdminBannerEditor';
 import AdminEventContacts from './pages/AdminEventContacts';
-import { Helmet, HelmetProvider } from 'react-helmet-async';
+import { HelmetProvider } from 'react-helmet-async';
+import { RouteDefaultSeo } from './components/ListingSeo';
 import AdminLayout from './components/AdminLayout';
 import OptimizedImage from './components/OptimizedImage';
 import { motion, AnimatePresence } from 'motion/react';
@@ -957,26 +958,28 @@ export default function App() {
 
   return (
     <HelmetProvider>
-      <Helmet>
-        <title>ConnectBoat - Buy, Sell & Hire Boats Across the UK</title>
-        <meta name="description" content="ConnectBoat is the UK's premier boat and marine marketplace to buy, sell, hire, and advertise boats, yachts, outboard engines, gear, and marine services." />
-        <link rel="canonical" href="https://www.connectboat.co.uk/" />
-        <meta property="og:url" content="https://www.connectboat.co.uk/" />
-        <meta property="og:type" content="website" />
-        <meta property="og:title" content="ConnectBoat - Buy, Sell & Hire Boats Across the UK" />
-        <meta property="og:description" content="ConnectBoat is the UK's premier boat and marine marketplace to buy, sell, hire, and advertise boats, yachts, outboard engines, gear, and marine services." />
-        <meta property="og:image" content="https://connectboat.co.uk/api/og-image" />
-        <meta property="og:image:width" content="1200" />
-        <meta property="og:image:height" content="630" />
-        <meta property="og:image:alt" content="ConnectBoat - Buy, Sell & Hire Boats Across the UK" />
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content="ConnectBoat - Buy, Sell & Hire Boats Across the UK" />
-        <meta name="twitter:description" content="ConnectBoat is the UK's premier boat and marine marketplace to buy, sell, hire, and advertise boats, yachts, outboard engines, gear, and marine services." />
-        <meta name="twitter:image" content="https://connectboat.co.uk/api/og-image" />
-      </Helmet>
       <SettingsProvider>
         <AuthProvider>
           <Router>
+            <RouteDefaultSeo>
+              <title>ConnectBoat - Buy, Sell & Hire Boats Across the UK</title>
+              <meta name="description" content="ConnectBoat is the UK's premier boat and marine marketplace to buy, sell, hire, and advertise boats, yachts, outboard engines, gear, and marine services." />
+              <link rel="canonical" href="https://www.connectboat.co.uk/" />
+              <meta name="robots" content="index, follow" />
+              <meta property="og:site_name" content="ConnectBoat" />
+              <meta property="og:url" content="https://www.connectboat.co.uk/" />
+              <meta property="og:type" content="website" />
+              <meta property="og:title" content="ConnectBoat - Buy, Sell & Hire Boats Across the UK" />
+              <meta property="og:description" content="ConnectBoat is the UK's premier boat and marine marketplace to buy, sell, hire, and advertise boats, yachts, outboard engines, gear, and marine services." />
+              <meta property="og:image" content="https://connectboat.co.uk/api/og-image" />
+              <meta property="og:image:width" content="1200" />
+              <meta property="og:image:height" content="630" />
+              <meta property="og:image:alt" content="ConnectBoat - Buy, Sell & Hire Boats Across the UK" />
+              <meta name="twitter:card" content="summary_large_image" />
+              <meta name="twitter:title" content="ConnectBoat - Buy, Sell & Hire Boats Across the UK" />
+              <meta name="twitter:description" content="ConnectBoat is the UK's premier boat and marine marketplace to buy, sell, hire, and advertise boats, yachts, outboard engines, gear, and marine services." />
+              <meta name="twitter:image" content="https://connectboat.co.uk/api/og-image" />
+            </RouteDefaultSeo>
             <AnalyticsTracker />
             <CookieConsent />
             <ScrollToTop />

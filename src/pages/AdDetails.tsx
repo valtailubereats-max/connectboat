@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
+import { InitialListingSeo } from '../components/ListingSeo';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   MapPin, MessageCircle, Phone, Mail, Clock, ChevronLeft, ChevronRight, X, Heart, Star, 
@@ -1205,10 +1206,13 @@ const AdDetails = () => {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-12 flex flex-col items-center justify-center min-h-[50vh]">
-        <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mb-4" />
-        <span className="text-slate-500 font-medium">A carregar anúncio...</span>
-      </div>
+      <>
+        <InitialListingSeo />
+        <div className="max-w-4xl mx-auto px-4 py-12 flex flex-col items-center justify-center min-h-[50vh]">
+          <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mb-4" />
+          <span className="text-slate-500 font-medium">A carregar anúncio...</span>
+        </div>
+      </>
     );
   }
 

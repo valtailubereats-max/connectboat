@@ -210,3 +210,60 @@ test('Firebase temporary failure returns 503 with Retry-After, not 404', async (
   assert.equal(capture.headers['Cache-Control'], 'no-store');
   delete process.env.FIREBASE_SERVICE_ACCOUNT;
 });
+
+
+test('SEO HTML removes template tags even when Vite emits plain void tags, spaces or single quotes', async (t) => {
+  const template = `<!doctype html><html><head>
+    <title data-test="old">Generic title</title>
+    <link href="https://www.connectboat.co.uk/" rel = 'canonical'>
+    <meta content="Generic description" name='description'>
+    <meta name="robots" content="index, follow">
+    <meta content="Generic OG" property = 'og:title'>
+    <meta name="twitter:title" content="Generic tweet">
+    <meta property="product:price:currency" content="EUR">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+  </head><body><div id="root"></div></body></html>`;
+  const originalRead = fs.readFileSync;
+  t.mock.method(fs, 'readFileSync', (...args: any[]) => {
+    if (typeof args[0] === 'string' && args[0].endsWith('index.html')) return template;
+    return (originalRead as any)(...args);
+  });
+  globalThis.fetch = async () => new Response(JSON.stringify({ fields: {
+    title: { stringValue: 'Regression listing' },
+    description: { stringValue: 'Individual description' },
+    city: { stringValue: 'Eastleigh' },
+    price: { integerValue: '1000' },
+    country: { stringValue: 'United Kingdom' },
+    status: { stringValue: 'approved' },
+  } }), { status: 200 });
+  const capture = makeResponse();
+  await seoHandler({ url: '/anuncio/regression-REG123', query: { slugAndId: 'regression-REG123' } } as any, capture.response as any);
+  assert.equal(capture.statusCode, 200);
+  for (const pattern of [
+    /<title\b/gi,
+    /<link\b[^>]*rel="canonical"/gi,
+    /<meta\b[^>]*name="description"/gi,
+    /<meta\b[^>]*name="robots"/gi,
+    /<meta\b[^>]*property="og:title"/gi,
+    /<meta\b[^>]*name="twitter:title"/gi,
+    /<meta\b[^>]*property="product:price:currency"/gi,
+  ]) assert.equal((capture.body.match(pattern) || []).length, 1, String(pattern));
+  assert.ok(!capture.body.includes('Generic'));
+  assert.ok(capture.body.includes('https://www.connectboat.co.uk/anuncio/regression-listing-REG123'));
+  assert.ok(capture.body.includes('href="/manifest.json"'));
+  assert.ok(capture.body.includes('name="viewport"'));
+});
+
+test('listing SEO is routed and replaces initial head tags before mounting Helmet', () => {
+  const appSource = fs.readFileSync('src/App.tsx', 'utf8');
+  const listingSource = fs.readFileSync('src/pages/AdDetails.tsx', 'utf8');
+  const routeSource = fs.readFileSync('src/components/ListingSeo.tsx', 'utf8');
+  assert.ok(appSource.indexOf('<RouteDefaultSeo>') > appSource.indexOf('<Router>'));
+  assert.ok(listingSource.includes('<InitialListingSeo />'));
+  assert.ok(listingSource.includes('<Helmet>'));
+  assert.ok(routeSource.includes('return isListingSeoPath(pathname) ? null : <Helmet>'));
+  assert.ok(routeSource.includes('head.querySelectorAll(listingSeoSelector)'));
+  const mainSource = fs.readFileSync('src/main.tsx', 'utf8');
+  assert.ok(mainSource.indexOf('prepareClientSeo(document.head') < mainSource.indexOf('createRoot(document.getElementById'));
+});
