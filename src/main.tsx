@@ -2,6 +2,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { prepareClientSeo } from './components/ListingSeo';
 import './index.css';
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
@@ -71,6 +72,8 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
     }
   }
 }
+
+prepareClientSeo(document.head, window.location.pathname);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

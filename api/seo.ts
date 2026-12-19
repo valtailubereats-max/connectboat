@@ -297,12 +297,9 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
 `;
 
   // Remove generic template metadata so each listing has one authoritative value.
-  html = html.replace(/<title>[^]*?<\/title>/gi, '');
-  html = html.replace(/<link\b(?=[^>]*\brel=["']canonical["'])[^>]*>/gi, '');
-  html = html.replace(/<meta\b(?=[^>]*\bname=["']description["'])[^>]*>/gi, '');
-  html = html.replace(/<meta\b(?=[^>]*\bname=["']robots["'])[^>]*>/gi, '');
-  html = html.replace(/<meta property="og:[^]*?\/>/gi, '');
-  html = html.replace(/<meta name="twitter:[^]*?\/>/gi, '');
+  html = html.replace(/<title\b[^>]*>[^]*?<\/title\s*>/gi, '');
+  html = html.replace(/<link\b(?=[^>]*\brel\s*=\s*["']canonical["'])[^>]*>/gi, '');
+  html = html.replace(/<meta\b(?=[^>]*\b(?:name|property)\s*=\s*["'](?:description|robots|og:[^"']+|twitter:[^"']+|product:[^"']+)["'])[^>]*>/gi, '');
 
   // Inserir as novas tags otimizadas imediatamente abaixo da abertura da tag <head>
   html = html.replace(/<head>/i, `<head>${metaTags}`);
