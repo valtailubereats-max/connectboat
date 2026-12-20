@@ -1809,104 +1809,166 @@ function discoverMarkdownListings(text: string, pageUrl: string, marketplaceId: 
   return results;
 }
 
+// A "read more" / "View Details" link identifies a listing, not its title.
+const apolloPricePattern = /(?:US\$|£|€|\$|GBP|EUR|USD)\s*\d[\d,.]*|\b(?:POA|price on application|request price)\b/i;
+
+function apolloText(value: string): string {
+  return decodeHtmlEntities(value.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+}
+
+function apolloTitle(value: string): string {
+  const candidate = cleanTitle(apolloText(value)
+    .replace(/^(?:Image(?:\s+\d+)?:\s*|For Sale:\s*)/i, '')
+    .replace(apolloPricePattern, '').replace(/[-–—|:\s]+$/, '').trim());
+  if (!candidate || /^(?:read more|more(?: details| information)?|view(?: details| advert| listing| all)?|details|click here|photo(?:s)?|image(?:\s+\d+)?|view\s+\d+\s+photos?|apollo duck(?: listing)?|boat listing|for sale|private boats for sale|\d+)\s*[.!…]*$/i.test(candidate)) return '';
+  return candidate;
+}
+
+function apolloListingUrl(raw: string, pageUrl: string): string {
+  const normalized = normalizeListingUrl(raw, pageUrl);
+  if (!normalized) return '';
+  try {
+    const parsed = new URL(normalized);
+    return /(?:^|\.)apolloduck\.(?:co\.uk|com|ie)$/.test(parsed.hostname)
+      && /^\/boat\/[^/]+\/\d+\/?$/i.test(parsed.pathname)
+      && !parsed.username && !parsed.password ? normalized : '';
+  } catch { return ''; }
+}
+
+function apolloAttribute(tag: string, name: string): string {
+  const value = tag.match(new RegExp('(?:^|\\s)' + name + '\\s*=\\s*(?:"([^"]*)"|\x27([^\x27]*)\x27)', 'i'));
+  return value?.[1] || value?.[2] || '';
+}
+
+function apolloImage(raw: string): string | undefined {
+  try {
+    const image = new URL(decodeHtmlEntities(raw));
+    if (image.protocol === 'https:' && /(?:^|\.)apolloduck\.(?:com|co\.uk|ie)$/.test(image.hostname)
+      && !/logo|placeholder|no[-_]?image|avatar|icon/i.test(image.pathname)) return image.href;
+  } catch {}
+  return undefined;
+}
+
+function apolloItem(sourceUrl: string, title: string, priceText?: string, locationText?: string, image?: string): DiscoveredListing {
+  return { sourceUrl, normalizedSourceUrl: sourceUrl, externalId: extractExternalId(sourceUrl, 'apolloduck'),
+    title, priceText, locationText, image, alreadyImported: false, status: 'new' };
+}
+
+// Apollo Duck's current page uses FeatureAdPanel, StandardAdPanel and FreeAdPanel.
+// Read the title, image and the labelled specification rows from the SAME panel;
+// never take a title or price from a neighbouring listing or a sponsored sidebar.
+function discoverApolloHtmlPanels(html: string, pageUrl: string): DiscoveredListing[] {
+  const tags = [...html.matchAll(/<div\b[^>]*>/gi)].filter(match =>
+    /(?:^|\s)(?:FeatureAdPanel|StandardAdPanel|FreeAdPanel)(?:\s|$)/i.test(apolloAttribute(match[0], 'class')));
+  const results: DiscoveredListing[] = [];
+  for (let i = 0; i < tags.length; i++) {
+    const start = tags[i].index!;
+    let panel = html.slice(start, tags[i + 1]?.index ?? html.length);
+    const specTable = panel.match(/<table\b[^>]*class\s*=\s*["'][^"']*\bPanelSpecTable\b[^"']*["'][^>]*>[\s\S]*?<\/table>/i);
+    if (specTable?.index !== undefined) panel = panel.slice(0, specTable.index + specTable[0].length);
+    const anchors = [...panel.matchAll(/(<a\b[^>]*>)([\s\S]*?)<\/a\s*>/gi)];
+    const named = anchors.find(m =>
+      /(?:^|\s)(?:FeatureTitle|BasicTitle|FreeTitle)(?:\s|$)/i.test(apolloAttribute(m[1], 'class'))
+      && apolloListingUrl(apolloAttribute(m[1], 'href'), pageUrl) && apolloTitle(m[2]));
+    if (!named) continue;
+    const sourceUrl = apolloListingUrl(apolloAttribute(named[1], 'href'), pageUrl);
+    const title = apolloTitle(named[2]);
+    const id = extractExternalId(sourceUrl, 'apolloduck');
+    const photoAnchor = anchors.find(m => extractExternalId(apolloListingUrl(apolloAttribute(m[1], 'href'), pageUrl), 'apolloduck') === id && /<img\b/i.test(m[2]));
+    const imgTag = photoAnchor?.[2].match(/<img\b[^>]*>/i)?.[0] || '';
+    const image = apolloImage(apolloAttribute(imgTag, 'src') || apolloAttribute(imgTag, 'data-src'));
+    const row = (label: string) => {
+      for (const m of (specTable?.[0] || '').matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi)) {
+        const cells = [...m[0].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)];
+        if (cells.length >= 2 && apolloText(cells[0][1]).replace(/:$/, '').toLowerCase() === label.toLowerCase()) return apolloText(cells[1][1]);
+      }
+      return '';
+    };
+    const featurePrice = panel.match(/<span\b[^>]*class\s*=\s*["'][^"']*\bFeaturePrice\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i)?.[1];
+    const priceText = (row('Price') || apolloText(featurePrice || '') || apolloText(named[2])).match(apolloPricePattern)?.[0];
+    results.push(apolloItem(sourceUrl, title, priceText, row('Location') || undefined, image));
+  }
+  return results;
+}
+
+// Reader Markdown sometimes keeps only the "read more" hyperlink. Each ID
+// at the end of a card is a reliable boundary. Associate metadata only with
+// the URL carrying that same ID, including image alt text and explicit rows.
+function discoverApolloMarkdownCards(text: string, pageUrl: string): DiscoveredListing[] {
+  const plain = decodeHtmlEntities(text).replace(/\*\*/g, '');
+  const markers = [...plain.matchAll(/\bID\s*:\s*(\d{5,})\b/gi)];
+  const results: DiscoveredListing[] = [];
+  let previousEnd = 0;
+  for (const marker of markers) {
+    const end = marker.index! + marker[0].length;
+    let segment = plain.slice(previousEnd, end);
+    previousEnd = end;
+    const links = [...segment.matchAll(/\[([^\[\]\n]+)\]\(([^)\s]+)\)/g)].map(m => ({
+      text: m[1], url: apolloListingUrl(m[2], pageUrl), index: m.index!, end: m.index! + m[0].length
+    })).filter(x => x.url);
+    const same = links.filter(x => extractExternalId(x.url, 'apolloduck') === marker[1]);
+    if (!same.length) continue;
+    const first = same[0].index;
+    const foreign = links.filter(x => x.index < first && extractExternalId(x.url, 'apolloduck') !== marker[1]).pop();
+    // Ignore any unrelated promotional links preceding this result.
+    segment = segment.slice(foreign?.end || 0);
+    const named = same.find(x => apolloTitle(x.text));
+    const photoMatches = [...segment.matchAll(/!\[([^\]\n]*)\]\((https?:\/\/[^)\s]+)\)/g)]
+      .map(m => ({ alt: apolloTitle(m[1]), image: apolloImage(m[2]) }))
+      .filter(x => x.image);
+    // Never choose among multiple unidentified images by position alone.
+    const photo = photoMatches.length === 1 ? photoMatches[0] : named ? photoMatches.find(x => x.alt && x.alt.toLowerCase() === apolloTitle(named.text).toLowerCase()) : undefined;
+    const title = named ? apolloTitle(named.text) : photo?.alt || '';
+    if (!title) continue;
+    const fields = (label: string) => segment.match(new RegExp('(?:^|\\n|\\|)\\s*' + label + '\\s*:\\s*\\|?\\s*([^\\n|]+)', 'im'))?.[1]?.trim() || '';
+    const priceText = (fields('Price') || named?.text || '').match(apolloPricePattern)?.[0]
+      || segment.match(/^\s*(?:US\$|£|€|\$|GBP|EUR|USD)\s*\d[\d,.]*/m)?.[0]?.trim();
+    results.push(apolloItem(same[0].url, title, priceText, fields('Location') || undefined, photo?.image));
+  }
+  return results;
+}
+
 /**
  * Apollo Duck Search Results Page Discovery Adapter
  */
 export function discoverApolloDuckListings(html: string, pageUrl: string): DiscoveredListing[] {
+  const panels = discoverApolloHtmlPanels(html, pageUrl);
+  // Explicit panels distinguish the actual 10/20/50 results from ads in
+  // the featured/sidebar gallery. Do not mix the two groups.
+  if (panels.length) return Array.from(new Map(panels.map(x => [x.externalId || x.sourceUrl, x])).values());
+
+  const cards = discoverApolloMarkdownCards(html, pageUrl);
+  if (cards.length) return Array.from(new Map(cards.map(x => [x.externalId || x.sourceUrl, x])).values());
+
   const decodedHtml = decodeHtmlEntities(html);
-  const results: DiscoveredListing[] = [];
-  const seenUrls = new Set<string>();
-
-  // Pattern 1: Apollo Duck listing URLs usually have /boat/[slug]/[id]
-  const linkRegex = /href=["'](\/boat\/[^\/"']+\/(\d+)\/?|https?:\/\/(?:www\.)?apolloduck\.(?:com|co\.uk|ie)\/boat\/[^\/"']+\/(\d+)\/?)["']/gi;
-  let match: RegExpExecArray | null;
-
-  while ((match = linkRegex.exec(decodedHtml)) !== null) {
-    const rawUrl = match[1];
-    const externalId = match[2] || match[3];
-
-    const normalized = normalizeListingUrl(rawUrl, pageUrl);
-    if (!normalized || seenUrls.has(normalized)) continue;
-
-    seenUrls.add(normalized);
-
-    // Extract surrounding card HTML context (approx +/- 600 chars)
-    const matchIdx = match.index;
-    const startIdx = Math.max(0, matchIdx - 300);
-    const endIdx = Math.min(decodedHtml.length, matchIdx + 800);
-    const snippet = decodedHtml.slice(startIdx, endIdx);
-
-    // Extract image
-    let image: string | undefined = undefined;
-    const imgMatch = snippet.match(/src=["'](https?:\/\/ics\.apolloduck\.com\/[^"']+)["']/i) ||
-                     snippet.match(/srcset=["'](https?:\/\/ics\.apolloduck\.com\/[^"']+)["']/i) ||
-                     snippet.match(/<img[^>]+src=["']([^"']+)["']/i);
-    if (imgMatch) {
-      const candidateImg = imgMatch[1].split(' ')[0];
-      if (candidateImg && !candidateImg.includes('logo') && !candidateImg.includes('icon')) {
-        image = candidateImg;
-      }
-    }
-
-    // Extract Title & Price from caption / snippet
-    let title: string | undefined = undefined;
-    let priceText: string | undefined = undefined;
-    let locationText: string | undefined = undefined;
-
-    // Check _sbcaption or class="BasicTitle"
-    const captionMatch = snippet.match(/class=["']_sbcaption["'][^>]*>([\s\S]*?)<\/div>/i);
-    const titleClassMatch = snippet.match(/class=["']BasicTitle["'][^>]*>([\s\S]*?)<\/a>/i);
-
-    if (titleClassMatch && titleClassMatch[1]) {
-      const rawTitleText = titleClassMatch[1].replace(/<[^>]+>/g, '').trim();
-      // Titles often include price e.g. "60ft Liverpool Boats - £97,500"
-      const priceInTitle = rawTitleText.match(/(?:£|€|\$|GBP|EUR|USD)\s*[\d,.]+/i);
-      if (priceInTitle) {
-        priceText = priceInTitle[0];
-        title = cleanTitle(rawTitleText.replace(priceInTitle[0], '').replace(/[-|]\s*$/, '').trim());
-      } else {
-        title = cleanTitle(rawTitleText);
-      }
-    } else if (captionMatch && captionMatch[1]) {
-      const captionText = captionMatch[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-      const priceInCaption = captionText.match(/(?:&pound;|&euro;|£|€|\$|GBP|EUR|USD)\s*[\d,.]+/i) || captionText.match(/\bPOA\b/i);
-      if (priceInCaption) {
-        priceText = decodeHtmlEntities(priceInCaption[0]);
-        const beforePrice = captionText.replace(priceInCaption[0], '').trim();
-        title = cleanTitle(beforePrice);
-      } else {
-        title = cleanTitle(captionText);
-      }
-    }
-
-    // Fallback title from slug if title is empty
-    if (!title) {
-      const slugMatch = normalized.match(/\/boat\/([^\/]+)\/\d+/i);
-      if (slugMatch) {
-        title = cleanTitle(slugMatch[1].replace(/-for-sale$/i, '').replace(/-/g, ' '));
-      }
-    }
-
-    results.push({
-      sourceUrl: normalized,
-      normalizedSourceUrl: normalized,
-      externalId,
-      title: title || 'Apollo Duck Listing',
-      image,
-      priceText,
-      locationText,
-      alreadyImported: false,
-      status: 'new'
-    });
+  const results = new Map<string, DiscoveredListing>();
+  // Legacy compact result cards. The href, caption and image are on a single anchor.
+  for (const m of decodedHtml.matchAll(/(<a\b[^>]*>)([\s\S]*?)<\/a\s*>/gi)) {
+    const sourceUrl = apolloListingUrl(apolloAttribute(m[1], 'href'), pageUrl);
+    if (!sourceUrl) continue;
+    const cap = m[2].match(/class=["']_sbcaption["'][^>]*>([\s\S]*?)<\/div>/i)?.[1];
+    const img = m[2].match(/<img\b[^>]*>/i)?.[0] || '';
+    const namedText = cap || m[2];
+    const title = apolloTitle(namedText) || apolloTitle(apolloAttribute(img, 'alt'));
+    if (!title) continue;
+    const image = apolloImage(apolloAttribute(img, 'src') || apolloAttribute(img, 'data-src'));
+    const priceText = apolloText(namedText).match(apolloPricePattern)?.[0];
+    const item = apolloItem(sourceUrl, title, priceText, undefined, image);
+    const key = item.externalId || sourceUrl;
+    const existing = results.get(key);
+    if (!existing) results.set(key, item);
+    else results.set(key, { ...existing, priceText: existing.priceText || priceText, image: existing.image || image });
   }
-
+  // Gemini's verified, structured Markdown response is already one line per listing.
   for (const item of discoverMarkdownListings(html, pageUrl, 'apolloduck')) {
-    if (!seenUrls.has(item.normalizedSourceUrl)) {
-      seenUrls.add(item.normalizedSourceUrl);
-      results.push(item);
-    }
+    const title = apolloTitle(item.title);
+    if (!title) continue;
+    const key = item.externalId || item.sourceUrl;
+    const existing = results.get(key);
+    if (!existing) results.set(key, { ...item, title });
+    else results.set(key, { ...existing, priceText: existing.priceText || item.priceText, locationText: existing.locationText || item.locationText, image: existing.image || item.image });
   }
-  return results;
+  return [...results.values()];
 }
 
 /**
