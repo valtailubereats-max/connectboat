@@ -331,9 +331,9 @@ const Navbar = () => {
     <nav ref={navRef} className="bg-slate-900 border-b border-slate-800 sticky top-0 z-50 shadow-md text-white">
       <div className="max-w-[1536px] mx-auto px-2.5 sm:px-6 lg:px-8">
         <div className="flex justify-between h-[70.4px] items-center gap-[8.8px]">
-          <Link to="/" onClick={handleLogoClick} className="flex items-center gap-[6.6px] xs:gap-[8.8px] sm:gap-[13.2px] group shrink min-w-0 overflow-hidden">
-            <ConnectBoatLogo className="h-[30.8px] xs:h-[35.2px] sm:h-[44px] w-auto shrink-0 text-white" />
-            <span className="text-[19.8px] xs:text-[24.2px] sm:text-[30.8px] font-black tracking-tight leading-none text-white select-none truncate">
+          <Link to="/" onClick={handleLogoClick} className="flex items-center gap-1 xs:gap-[8.8px] sm:gap-[13.2px] group shrink min-w-0 overflow-hidden">
+            <ConnectBoatLogo className="h-[27px] xs:h-[35.2px] sm:h-[44px] w-auto shrink-0 text-white" />
+            <span className="text-[16.5px] xs:text-[24.2px] sm:text-[30.8px] font-black tracking-tight leading-none text-white select-none truncate">
               ConnectBoat
             </span>
           </Link>
@@ -668,7 +668,7 @@ const Navbar = () => {
           </div>
 
           {/* Mobile Menu */}
-          <div className="md:hidden flex items-center gap-[4.4px] xs:gap-[11px] shrink-0">
+          <div className="md:hidden flex items-center gap-0.5 xs:gap-[11px] shrink-0">
             {!loading && !user && (
               <Link
                 to="/login"
@@ -685,10 +685,13 @@ const Navbar = () => {
             <button 
               onClick={handlePublishClick} 
               title="List Boat / Item"
-              className="text-slate-300 hover:text-sky-400 transition-colors flex flex-col items-center justify-center p-[4.4px] xs:p-[6.6px] cursor-pointer hover:bg-slate-800 rounded-[13.2px]"
+              aria-label="List your boat for free"
+              className="group flex flex-col items-center justify-center rounded-[13.2px] px-[4.4px] py-[2px] text-white transition-colors hover:bg-slate-800 xs:px-[6.6px] cursor-pointer"
             >
-              <Plus size={19.8} className="xs:w-[22px] xs:h-[22px]" />
-              <span className="text-[9.9px] font-bold tracking-tight mt-[2.2px] leading-none">List</span>
+              <span className="flex h-[27px] w-[27px] items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-blue-600 shadow-[0_0_14px_rgba(14,165,233,0.55)] transition-transform group-hover:scale-105 xs:h-[31px] xs:w-[31px]">
+                <Plus size={20} strokeWidth={2.8} className="xs:w-[22px] xs:h-[22px]" />
+              </span>
+              <span className="mt-[2.2px] text-[9.9px] font-black leading-none tracking-tight">List</span>
             </button>
             <button 
               onClick={handleShare} 
