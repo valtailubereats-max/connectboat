@@ -1028,6 +1028,201 @@ function isUsefulTitle(title: string): boolean {
     && !/^(?:I (?:cannot|can't|could not)|unable to (?:access|find|retrieve|open)|no listing|listing not found)/i.test(value);
 }
 
+// Apollo Duck detail pages must not use prices or photos from other adverts.
+function apolloListingId(raw: string): string {
+  try {
+    const u = new URL(raw);
+    return getSupportedMarketplace(raw)?.id === 'apolloduck'
+      ? u.pathname.match(/^\/boat\/(?:[^/]+\/)?(\d+)\/?$/i)?.[1] || '' : '';
+  } catch { return ''; }
+}
+
+function apolloDetailTitle(raw: string): string {
+  const title = cleanTitle(raw.replace(/^\s*For Sale:\s*/i, ''));
+  // Apollo's generic SEO titles often contain a comma-separated keyword list.
+  return isUsefulTitle(title)
+    && !/\b(?:used boat sales|boats? for sale UK|boats? sales UK)\b/i.test(title)
+    && !/^(?:read more|view (?:details|advert)|for sale|private boats for sale|contact seller|advert details)$/i.test(title)
+    ? title : '';
+}
+
+function apolloCategory(url: string): string {
+  const slug = new URL(url).pathname.split('/')[2]?.toLowerCase() || '';
+  if (/(?:^|-)(?:wanted)(?:-|$)/.test(slug)) return 'Wanted';
+  if (/(?:^|-)(?:engines?|outboard-engines?|inboard-engines?)(?:-|$)/.test(slug) && /^(?:engines?|outboards?|inboard-engines?)/.test(slug)) return 'Boat Engines';
+  if (/^(?:boat-)?trailers?(?:-|$)/.test(slug)) return 'Trailers';
+  if (/^(?:boat-)?(?:parts|chandlery|rigging|sails)(?:-|$)/.test(slug)) return 'Boat Parts';
+  if (/^(?:marine-)?electronics(?:-|$)/.test(slug)) return 'Marine Electronics';
+  if (/^(?:marinas?|moorings?|berths?)(?:-|$)/.test(slug)) return 'Marinas';
+  if (/^(?:boat-|marine-)?services?(?:-|$)/.test(slug)) return 'Boat Services';
+  if (/^(?:boat-)?accessories(?:-|$)/.test(slug)) return 'Accessories';
+  if (/-for-(?:hire|rent|charter)$/.test(slug) || /^(?:boat-)?(?:hire|charter|rentals?)(?:-|$)/.test(slug)) return 'Boats for Hire';
+  return 'Boats for Sale';
+}
+
+function apolloPrice(raw: string, currencyHint = ''): { price: number; currency: string; text: string } | null {
+  const value = decodeHtmlEntities(raw).trim();
+  // The bulk publishing UI treats a missing price or POA as Free.
+  // Require an explicit numeric amount, and leave POA for manual entry.
+  const match = value.match(/^(?:(£|€|US\$|\$|GBP|EUR|USD)\s*)?(\d[\d,.]*)(?:\s*(GBP|EUR|USD))?(?:\s+(?:Tax Paid|VAT Paid|VAT included|ono|o\.n\.o\.?))?$/i);
+  if (!match) return null;
+  const token = (match[1] || match[3] || currencyHint).toUpperCase();
+  const currency = token === '£' || token === 'GBP' ? 'GBP' : token === '€' || token === 'EUR' ? 'EUR' : token === '$' || token === 'US$' || token === 'USD' ? 'USD' : '';
+  const price = parsePrice(match[2]);
+  if (!currency || !Number.isFinite(price) || price <= 0) return null;
+  return {price, currency, text: value};
+}
+
+function apolloPhotoKey(raw: string): string {
+  try {
+    const u = new URL(raw);
+    if (!/(?:^|\.)apolloduck\.(?:com|co\.uk|ie)$/i.test(u.hostname)) return '';
+    const image = u.pathname.match(/\/image_bin\/(?:[^/]+\/)*([\w-]+)\.(?:jpe?g|png|webp)$/i);
+    return image ? image[1].toLowerCase() : '';
+  } catch { return ''; }
+}
+
+function imagePreference(raw: string): number {
+  const dimensions = raw.match(/\/(\d{2,5})x(\d{2,5})(?:\/|$)/i);
+  return dimensions ? Number(dimensions[1]) * Number(dimensions[2]) : 1000000;
+}
+
+// Keep the original working CDN URL; differently sized signed URLs for the
+// same Apollo Duck photo are variants, not additional photographs.
+function dedupeListingImages(rawImages: string[], limit = 6): string[] {
+  const result = new Map<string, string>();
+  for (const raw of rawImages) {
+    try {
+      let value = decodeHtmlEntities(raw).trim();
+      if (value.startsWith('//')) value = 'https:' + value;
+      const u = new URL(value);
+      if (!/^https?:$/.test(u.protocol) || u.username || u.password) continue;
+      if (/(?:logo|avatar|placeholder|no[-_]image|default-image|spacer|1x1|tracking|pixel|analytics|badge|fav-icon|favicon)/i.test(u.pathname)) continue;
+      const key = apolloPhotoKey(u.href);
+      const identity = key ? 'apollo-photo:' + key : u.href.toLowerCase();
+      const previous = result.get(identity);
+      if (!previous || (key && imagePreference(u.href) > imagePreference(previous))) result.set(identity, u.href);
+    } catch { /* Invalid or incomplete URL. */ }
+  }
+  return [...result.values()].slice(0, limit);
+}
+
+function apolloText(raw: string): string {
+  return decodeHtmlEntities(raw.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+}
+
+function apolloAttr(tag: string, name: string): string {
+  return decodeHtmlEntities(tag.match(new RegExp('(?:^|\\s)' + name + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s>]+))', 'i'))?.slice(1).find(v => v !== undefined) || '');
+}
+
+// Read a matching container, preserving nested elements instead of taking the
+// first closing div. Source markup can vary across Apollo listing templates.
+function apolloContainers(html: string, token: RegExp): string[] {
+  const tags = /<(div|section|article|main|span|td|h1|h2|h3)\b[^>]*>/gi;
+  const result: string[] = [];
+  for (const match of html.matchAll(tags)) {
+    const tag = match[1];
+    if (!token.test(apolloAttr(match[0], 'class') + ' ' + apolloAttr(match[0], 'id'))) continue;
+    const nested = new RegExp('<(/?)' + tag + '\\b[^>]*>', 'gi');
+    nested.lastIndex = match.index! + match[0].length;
+    let depth = 1, end: RegExpExecArray | null;
+    while ((end = nested.exec(html)) !== null) {
+      depth += end[1] ? -1 : 1;
+      if (depth === 0) {
+        result.push(html.slice(match.index! + match[0].length, end.index));
+        break;
+      }
+    }
+    if (result.length >= 30) break;
+  }
+  return result;
+}
+
+function apolloCanonicalMatches(html: string, url: string): boolean {
+  const canonical = [...html.matchAll(/<link\b[^>]*>/gi)]
+    .find(match => apolloAttr(match[0], 'rel').toLowerCase() === 'canonical');
+  if (!canonical) return true;
+  try { return apolloListingId(new URL(apolloAttr(canonical[0], 'href'), url).href) === apolloListingId(url); }
+  catch { return false; }
+}
+
+function completeApolloEvidence(evidence: ListingEvidence | null): evidence is ListingEvidence {
+  if (!evidence || !apolloDetailTitle(evidence.title) || !evidence.description.trim()) return false;
+  const price = apolloPrice(evidence.priceText, evidence.currency);
+  const photos = dedupeListingImages(evidence.images).filter(value => apolloPhotoKey(value));
+  return Boolean(price && photos.length);
+}
+
+function apolloHtmlEvidence(html: string, url: string): ListingEvidence | null {
+  if (isBlockedContent(html) || !apolloListingId(url) || !apolloCanonicalMatches(html, url)) return null;
+  // Strip search-result/related-ad cards before considering the detail fields.
+  const cards = apolloContainers(html, /(?:^|\s)(?:FeatureAdPanel|StandardAdPanel|FreeAdPanel)(?:\s|$)/i);
+  let detail = html;
+  for (const card of cards) detail = detail.replace(card, '');
+  const product = extractFromJsonLdList(extractJsonLd(detail));
+  const productUrl = typeof product?.url === 'string' ? product.url : '';
+  const matchingProduct = productUrl ? apolloListingId(new URL(productUrl, url).href) === apolloListingId(url) : true;
+  const headingCandidates = [
+    ...apolloContainers(detail, /(?:^|\s)(?:_?boatAdvertTitle|_?advertTitle|_?adTitle|_?listingTitle|_?boatTitle)(?:\s|$)/i),
+    ...[...detail.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)].map(m=>m[1]),
+    ...[...detail.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi)].map(m=>m[1]).filter(v=>/^\s*For Sale:/i.test(apolloText(v)))
+  ];
+  const title = [...headingCandidates.map(apolloText), matchingProduct ? product?.name : '', extractMetaContent(detail, 'og:title')]
+    .filter((value): value is string => typeof value === 'string')
+    .map(apolloDetailTitle).find(Boolean) || '';
+  if (!title) return null;
+  const currencyHint = extractMetaContent(detail, 'product:price:currency') || (matchingProduct ? product?.offers?.priceCurrency : '') || '';
+  const priceTargets = [
+    ...apolloContainers(detail, /(?:^|\s)nativePrice(?:\s|$)/i),
+    ...apolloContainers(detail, /(?:^|\s)(?:_boatAdvertPrice|_pclPrice|AdvertPrice|AdPrice|ListingPrice)(?:\s|$)/i),
+    ...[...detail.matchAll(/<t[dh]\b[^>]*>\s*Price\s*:?\s*<\/t[dh]>\s*<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(m=>m[1]),
+  ].map(v=>apolloText(v.replace(/<select\b[\s\S]*?<\/select>/gi,'')));
+  if (matchingProduct && product?.offers?.price != null) priceTargets.push(String(product.offers.price));
+  const ogPrice = extractMetaContent(detail,'product:price:amount') || extractMetaContent(detail,'og:price:amount');
+  if (ogPrice) priceTargets.push(ogPrice);
+  const price = priceTargets.map(v=>apolloPrice(v, currencyHint)).find(p=>p !== null);
+  if (!price) return null;
+  const adapter = extractApolloDuckData(detail, url);
+  const rawDescription = apolloContainers(detail, /(?:^|\s)(?:_?boatAdvertDescription|_?advertDescription|_?adDescription|_?listingDescription|_?boatDescription)(?:\s|$)/i)
+    .map(apolloText).find(Boolean) || (matchingProduct && typeof product?.description === 'string' ? product.description : '') || extractMetaContent(detail,'og:description') || '';
+  const photos: string[] = [];
+  const addPhoto = (value: string) => {
+    try {
+      const absolute = new URL(value.startsWith('//') ? 'https:' + value : value, url).href;
+      if (apolloPhotoKey(absolute)) photos.push(absolute);
+    } catch { /* Ignore invalid image URL. */ }
+  };
+  const ogImage = extractMetaContent(detail,'og:image');
+  if (ogImage) addPhoto(ogImage);
+  if (matchingProduct && product?.image) {
+    for (const image of (Array.isArray(product.image) ? product.image : [product.image])) {
+      const value = typeof image === 'string' ? image : image?.url || image?.contentUrl;
+      if (typeof value === 'string') addPhoto(value);
+    }
+  }
+  const gallery = apolloContainers(detail, /(?:^|\s)[\w-]*(?:gallery|advertphotos|advertimages|boatphotos|boatimages|listingphotos|listingimages|photogroup|imagegroup|photoalbum|slideshow)[\w-]*(?:\s|$)/i);
+  // Only source gallery images and explicit photo links, not unrelated sidebar images.
+  for (const section of gallery) {
+    for (const m of section.matchAll(/<(?:img|a)\b[^>]*>/gi)) {
+      for (const name of ['src','data-src','data-large','data-full','href']) {
+        const value = apolloAttr(m[0],name);
+        if (value) addPhoto(value);
+      }
+    }
+  }
+  // A detail image labelled with the exact title is also tied to this advert.
+  for (const m of detail.matchAll(/<img\b[^>]*>/gi)) {
+    if (apolloDetailTitle(apolloAttr(m[0],'alt')).toLowerCase() !== title.toLowerCase()) continue;
+    const value = apolloAttr(m[0],'data-src') || apolloAttr(m[0],'src');
+    if (value) addPhoto(value);
+  }
+  const images = dedupeListingImages(photos);
+  const location = adapter.rawLocationText || [...detail.matchAll(/<t[dh]\b[^>]*>\s*(?:Location|Lying)\s*:?\s*<\/t[dh]>\s*<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(m=>apolloText(m[1])).find(Boolean) || '';
+  const specifications = Object.entries({Year:adapter.year,Manufacturer:adapter.manufacturer,Model:adapter.model,Length:adapter.length,Beam:adapter.beam,Draft:adapter.draft}).filter(([,v])=>v).map(([k,v])=>k+': '+v).join('\n');
+  const evidence: ListingEvidence = {title,description:rawDescription,priceText:price.text,currency:price.currency,location,country:adapter.country || '',images,specifications};
+  return completeApolloEvidence(evidence) ? evidence : null;
+}
+
 function htmlListingTitle(html: string): string {
   const product = extractFromJsonLdList(extractJsonLd(html));
   const candidates = [
@@ -1077,9 +1272,9 @@ function parseListingEvidence(text: string): ListingEvidence | null {
     if (typeof value !== 'string') return false;
     try { const u = new URL(value); return u.protocol === 'https:' && !u.username && !u.password; }
     catch { return false; }
-  }).slice(0, 6) : [];
+  }) : [];
   return { title, description, priceText, currency, location,
-    country: string(fields.country), images, specifications: string(fields.specifications) };
+    country: string(fields.country), images: dedupeListingImages(images, 60), specifications: string(fields.specifications) };
 }
 
 function evidenceHtml(evidence: ListingEvidence): string {
@@ -1109,6 +1304,8 @@ class SourceImportError extends Error {
 async function fetchAdHtml(url: string, deadline: number): Promise<{ html: string; source: string; status: number; evidence?: ListingEvidence; finalUrl: string }> {
   let originBlocked = false;
   let aiFailed = false;
+  const apollo = getSupportedMarketplace(url)?.id === 'apolloduck';
+  if (apollo && !apolloListingId(url)) throw new SourceImportError('LISTING_NOT_CONFIRMED', 'Please use an individual Apollo Duck listing URL.');
   const headers = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
     'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
@@ -1131,8 +1328,13 @@ async function fetchAdHtml(url: string, deadline: number): Promise<{ html: strin
       if (!originBlocked && staysOnSource && !genericTarget && isMissingListing(pageTitle)) {
         throw new SourceImportError('SOURCE_NOT_FOUND', 'The source page reports that the original listing is unavailable.');
       }
-      if (!originBlocked && staysOnSource && !genericTarget && hasListingContent(content, url)) {
-        return { html: content, source: 'direct', status: res.status, finalUrl };
+      if (!originBlocked && staysOnSource && !genericTarget) {
+        if (apollo) {
+          const evidence = apolloListingId(finalUrl) === apolloListingId(url) ? apolloHtmlEvidence(content, url) : null;
+          if (evidence) return { html: content, source: 'direct', status: res.status, evidence, finalUrl };
+        } else if (hasListingContent(content, url)) {
+          return { html: content, source: 'direct', status: res.status, finalUrl };
+        }
       }
     } else originBlocked = res.status === 403 || res.status === 429;
   } catch (err: any) {
@@ -1145,16 +1347,21 @@ async function fetchAdHtml(url: string, deadline: number): Promise<{ html: strin
     if (res.ok) {
       const content = await res.text();
       if (!isBlockedContent(content)) {
-        if (hasListingContent(content, url)) return { html: content, source: 'jina', status: res.status, finalUrl: url };
-        const evidence = parseListingEvidence(content);
-        if (evidence) return { html: evidenceHtml(evidence), source: 'jina', status: res.status, evidence, finalUrl: url };
+        if (apollo) {
+          const evidence = apolloHtmlEvidence(content, url);
+          if (evidence) return { html: content, source: 'jina', status: res.status, evidence, finalUrl: url };
+        } else {
+          if (hasListingContent(content, url)) return { html: content, source: 'jina', status: res.status, finalUrl: url };
+          const evidence = parseListingEvidence(content);
+          if (evidence) return { html: evidenceHtml(evidence), source: 'jina', status: res.status, evidence, finalUrl: url };
+        }
       }
     }
   } catch (err: any) { console.warn('[Import Pipeline] Reader failed:', err?.message); }
 
   // Microlink is only accepted when it identifies the same source listing,
   // not the generic marketplace homepage.
-  try {
+  if (!apollo) try {
     const res = await fetch('https://api.microlink.io/?url=' + encodeURIComponent(url) + '&prerender=true', {
       signal: AbortSignal.timeout(timeRemaining(deadline, 5000))
     });
@@ -1190,7 +1397,10 @@ Leave missing fields empty. Do not include any other listings.`;
     const retrieved = metadata.some(item => item.urlRetrievalStatus === 'URL_RETRIEVAL_STATUS_SUCCESS'
       && normalizedTarget(item.retrievedUrl || '') === normalizedTarget(url));
     const evidence = retrieved && typeof response.text === 'string' ? parseListingEvidence(response.text) : null;
-    if (evidence) return { html: evidenceHtml(evidence), source: 'gemini-url-context', status: 200, evidence, finalUrl: url };
+    if (evidence && (!apollo || completeApolloEvidence(evidence))) {
+      if (apollo) evidence.images = dedupeListingImages(evidence.images.filter(value => apolloPhotoKey(value)));
+      return { html: evidenceHtml(evidence), source: 'gemini-url-context', status: 200, evidence, finalUrl: url };
+    }
     aiFailed = !retrieved;
     console.warn('[Import Pipeline] URL Context could not confirm listing content:', { model: importerModel(), retrieved });
   } catch (err: any) {
@@ -1200,6 +1410,7 @@ Leave missing fields empty. Do not include any other listings.`;
 
   // Do not import stale search-engine summaries or generate guessed source URLs.
   // Google Search grounding is not required and is intentionally not invoked.
+  if (apollo) throw new SourceImportError('LISTING_REQUIRES_REVIEW', 'Unable to verify the individual Apollo Duck title, numeric price and original photos. Check the source listing and enter any missing details manually. No listing was imported.');
   if (originBlocked) throw new SourceImportError('SOURCE_BLOCKED', 'The source site blocked automatic access. The listing has not been confirmed as removed.');
   if (aiFailed) throw new SourceImportError('GEMINI_UNAVAILABLE', 'The source could not be read and Gemini could not confirm the listing. Check the server API configuration and logs.');
   throw new SourceImportError('LISTING_NOT_CONFIRMED', 'No reliable individual listing data was found. Check the exact original URL.');
@@ -1522,7 +1733,7 @@ export default async function handler(req: any, res: any) {
 
     // Stage 3: Marketplace-Specific Adapter Execution
     let adapterRes: MarketplaceAdapterResult | null = null;
-    if (isApolloDuck) {
+    if (isApolloDuck && fetchSource !== 'gemini-url-context') {
       console.log('[Import Pipeline] Running Apollo Duck Marketplace Adapter...');
       adapterRes = extractApolloDuckData(responseText, url);
     } else if (isBoatsAndOutboards) {
@@ -1541,7 +1752,7 @@ export default async function handler(req: any, res: any) {
     // The fetch stage already rejected blocked, missing or unverified pages.
     // Use actual listing evidence, not a guessed title assembled from a slug.
     const rawTitle = evidence?.title || htmlListingTitle(responseText);
-    let title = cleanTitle(rawTitle);
+    let title = isApolloDuck ? apolloDetailTitle(rawTitle) : cleanTitle(rawTitle);
     if (!title && rawTitle) {
       title = decodeHtmlEntities(rawTitle).trim();
     }
@@ -1576,8 +1787,21 @@ export default async function handler(req: any, res: any) {
     let priceSource = adapterRes?.price && adapterRes.price > 0 ? adapterRes.priceSource : priceRes.priceSource;
     let rawPriceText = adapterRes?.rawPriceText || priceRes.rawPriceText;
 
+    if (isApolloDuck && evidence) {
+      const verifiedPrice = apolloPrice(evidence.priceText, evidence.currency);
+      if (!verifiedPrice) {
+        return res.status(200).json({ success: false, stage: 'Price Verification', code: 'LISTING_REQUIRES_REVIEW', error: 'The source price could not be verified. Enter it manually.' });
+      }
+      finalPrice = verifiedPrice.price;
+      finalCurrency = verifiedPrice.currency;
+      finalPriceOnApp = false;
+      finalPriceRequiresReview = false;
+      priceSource = fetchSource === 'gemini-url-context' ? 'gemini' : 'marketplace-adapter';
+      rawPriceText = verifiedPrice.text;
+    }
+
     // Consolidação de Localização
-    let finalCity = evidence?.location || adapterRes?.city || locRes.city;
+    let finalCity = isApolloDuck ? (evidence?.location || '') : (evidence?.location || adapterRes?.city || locRes.city);
     let finalCountry = evidence?.country || adapterRes?.country || locRes.country;
     let finalLocRequiresReview = !finalCity;
     let locationSource = adapterRes?.city ? adapterRes.locationSource : locRes.locationSource;
@@ -1599,7 +1823,7 @@ export default async function handler(req: any, res: any) {
       parsedCategory = extractMetaContent(responseText, 'category') || '';
     }
 
-    let category = inferConnectBoatCategory(title, description, parsedCategory);
+    let category = isApolloDuck ? apolloCategory(url) : inferConnectBoatCategory(title, description, parsedCategory);
 
     // Extração de Imagens
     let images: string[] = [];
@@ -1667,7 +1891,7 @@ export default async function handler(req: any, res: any) {
     const cleanImages: string[] = [];
     const seenImages = new Set<string>();
 
-    for (const rawImg of images) {
+    for (const rawImg of dedupeListingImages(images)) {
       const normalized = isValidImageUrl(rawImg);
       if (!normalized) continue;
       const key = normalized.toLowerCase();
