@@ -685,10 +685,13 @@ const Navbar = () => {
             <button 
               onClick={handlePublishClick} 
               title="List Boat / Item"
-              className="text-slate-300 hover:text-sky-400 transition-colors flex flex-col items-center justify-center p-[4.4px] xs:p-[6.6px] cursor-pointer hover:bg-slate-800 rounded-[13.2px]"
+              aria-label="List your boat for free"
+              className="group flex flex-col items-center justify-center rounded-[13.2px] px-[4.4px] py-[2px] text-white transition-colors hover:bg-slate-800 xs:px-[6.6px] cursor-pointer"
             >
-              <Plus size={19.8} className="xs:w-[22px] xs:h-[22px]" />
-              <span className="text-[9.9px] font-bold tracking-tight mt-[2.2px] leading-none">List</span>
+              <span className="flex h-[27px] w-[27px] items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-blue-600 shadow-[0_0_14px_rgba(14,165,233,0.55)] transition-transform group-hover:scale-105 xs:h-[31px] xs:w-[31px]">
+                <Plus size={20} strokeWidth={2.8} className="xs:w-[22px] xs:h-[22px]" />
+              </span>
+              <span className="mt-[2.2px] text-[9.9px] font-black leading-none tracking-tight">List</span>
             </button>
             <button 
               onClick={handleShare} 

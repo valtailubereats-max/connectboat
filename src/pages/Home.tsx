@@ -1661,6 +1661,29 @@ const Home = () => {
       {/* 💻 LAYOUT DESKTOP (Aparece apenas em ecrãs médios e superiores) */}
       {/* ============================================================== */}
       <div className="hidden md:flex flex-col gap-4 md:gap-5 max-w-full">
+        <Link
+          to="/create-ad"
+          aria-label="List your boat for free"
+          className="group relative flex min-h-[58px] w-full items-center overflow-hidden rounded-2xl border border-sky-400/30 bg-gradient-to-r from-blue-950 via-blue-900 to-cyan-500 px-5 py-2.5 text-white shadow-lg shadow-sky-950/15 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-sky-500/20 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-400/40"
+        >
+          <div className="absolute -bottom-8 right-0 h-20 w-72 rounded-[50%] bg-cyan-300/35 blur-xl transition-transform duration-500 group-hover:scale-110" />
+          <div className="relative flex w-full items-center gap-4 lg:gap-7">
+            <span className="flex h-9 w-9 shrink-0 rotate-[-8deg] items-center justify-center rounded-xl bg-amber-300 text-blue-950 shadow-md">
+              <Tag size={20} strokeWidth={2.7} />
+            </span>
+            <div className="flex min-w-0 items-baseline gap-2 whitespace-nowrap border-r border-white/35 pr-4 lg:pr-7">
+              <span className="text-lg font-black tracking-tight lg:text-2xl">LIST YOUR BOAT FOR</span>
+              <span className="text-lg font-black italic tracking-tight text-amber-300 lg:text-2xl">FREE</span>
+            </div>
+            <p className="min-w-0 flex-1 text-sm font-semibold text-sky-50 lg:text-base">
+              Create your advert in just a few minutes — no listing fee.
+            </p>
+            <span className="flex shrink-0 items-center gap-1 text-xs font-black uppercase tracking-wide text-white/90 opacity-0 transition-opacity group-hover:opacity-100 xl:text-sm">
+              Start listing <ArrowRight size={16} />
+            </span>
+          </div>
+        </Link>
+
         <div className="xl:grid xl:grid-cols-[minmax(0,4fr)_minmax(0,1fr)] xl:gap-3 xl:items-stretch">
         {/* 1. HERO BANNER LUXURY (Título no topo esquerdo, stats à direita e subtítulo flutuante abaixo do casco) */}
         <section className="relative overflow-hidden shadow-xl rounded-2xl sm:rounded-3xl transition-all duration-500 max-w-full xl:min-w-0 bg-slate-950 min-h-[220px] xs:min-h-[260px] sm:min-h-[320px] md:min-h-[400px] lg:min-h-[440px] xl:h-[440px] xl:min-h-0 flex flex-col justify-between" id="desktop-banner-section">
@@ -1840,11 +1863,14 @@ const Home = () => {
 
           <Link
             to="/create-ad"
-            className="mt-1 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 px-3 text-base font-black text-white shadow-lg shadow-sky-500/25 transition-all hover:from-sky-400 hover:to-blue-500"
+            className="mt-auto flex min-h-[72px] w-full items-center justify-center gap-2 rounded-2xl border border-cyan-200/60 bg-gradient-to-r from-sky-500 via-blue-500 to-cyan-400 px-3 text-center text-base font-black leading-tight text-white shadow-[0_0_24px_rgba(14,165,233,0.42)] transition-all hover:-translate-y-0.5 hover:from-sky-400 hover:via-blue-400 hover:to-cyan-300 hover:shadow-[0_0_30px_rgba(34,211,238,0.55)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-300/50"
           >
-            <Plus size={22} strokeWidth={2.5} />
-            <span>List Boat</span>
+            <Plus size={28} strokeWidth={2.8} className="shrink-0" />
+            <span>START YOUR<br />FREE LISTING</span>
           </Link>
+          <p className="text-center text-[10px] font-bold leading-tight text-slate-200">
+            Add photos <span className="text-amber-300">•</span> Enter details <span className="text-amber-300">•</span> Publish
+          </p>
         </aside>
         </div>
 
@@ -2324,7 +2350,26 @@ const Home = () => {
       {/* 📱 LAYOUT MOBILE (Aparece apenas em ecrãs menores que md) */}
       {/* ============================================================== */}
       <div className="flex md:hidden flex-col gap-4 w-full max-w-full overflow-hidden" id="mobile-home-root">
-        
+        <Link
+          to="/create-ad"
+          aria-label="List your boat for free"
+          className="group relative flex min-h-[78px] w-full items-center gap-2 overflow-hidden rounded-2xl border border-sky-400/30 bg-gradient-to-r from-blue-950 via-blue-900 to-cyan-500 px-3 py-2.5 text-white shadow-lg shadow-sky-950/20 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-400/40 xs:gap-3 xs:px-4"
+        >
+          <div className="absolute -bottom-8 right-0 h-20 w-40 rounded-[50%] bg-cyan-200/35 blur-xl" />
+          <span className="relative flex h-11 w-11 shrink-0 rotate-[-7deg] flex-col items-center justify-center rounded-xl bg-amber-300 text-[11px] font-black leading-none text-blue-950 shadow-md">
+            <span className="text-[9px]">✦</span>
+            FREE
+          </span>
+          <span className="relative min-w-0 flex-1">
+            <span className="block text-base font-black leading-tight tracking-tight xs:text-lg">List your boat for free</span>
+            <span className="mt-0.5 block text-[10px] font-medium leading-tight text-sky-100 xs:text-xs">Create your advert in just a few minutes.</span>
+          </span>
+          <span className="relative flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-xl bg-sky-500 px-2.5 text-[10px] font-black leading-tight shadow-md transition-colors group-hover:bg-sky-400 xs:px-3 xs:text-xs">
+            START<br className="xs:hidden" /> LISTING
+            <ArrowRight size={13} strokeWidth={3} />
+          </span>
+        </Link>
+
         {/* 1. HERO BANNER LUXURY (Primeiro elemento no topo) */}
         <section className="relative overflow-hidden shadow-xl rounded-2xl sm:rounded-3xl transition-all duration-500 w-full bg-slate-950 min-h-[220px] xs:min-h-[260px] sm:min-h-[320px] md:min-h-[400px] lg:min-h-[440px] flex flex-col justify-between" id="mobile-banner-section">
           {/* Imagem de Fundo dinâmica */}
