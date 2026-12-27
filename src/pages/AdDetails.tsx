@@ -2052,7 +2052,7 @@ const AdDetails = () => {
                         <Anchor size={30} strokeWidth={2.15} className="h-5 w-5 xl:h-6 xl:w-6 2xl:h-[30px] 2xl:w-[30px] text-white drop-shadow-[0_2px_5px_rgba(0,0,0,0.22)]" />
                       </div>
 
-                      <div className="min-w-0 text-center">
+                      <div className="min-w-0 flex-1 text-center [container-type:inline-size]">
                         <div className="text-[11px] font-extrabold uppercase tracking-[0.20em] text-cyan-50/95">
                           Price
                         </div>
@@ -2066,7 +2066,10 @@ const AdDetails = () => {
                               On Request
                             </span>
                           ) : (
-                            <span className="block text-lg xl:text-2xl 2xl:text-[2rem] font-black leading-none tracking-[-0.035em] text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.24)]">
+                            <span
+                              className="block whitespace-nowrap tabular-nums font-black leading-none tracking-[-0.035em] text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.24)]"
+                              style={{ fontSize: `min(1.5rem, ${100 / (Math.max(1, formatPrice(ad.price, ad.country).length) * 0.72)}cqw)` }}
+                            >
                               {formatPrice(ad.price, ad.country)}
                             </span>
                           )}
