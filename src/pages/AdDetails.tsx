@@ -1577,7 +1577,7 @@ const AdDetails = () => {
         {/* LADO ESQUERDO: Imagens e Galeria */}
         <div className="lg:col-span-9 space-y-4">
           {/* Compact listing header above main image */}
-          <div className="relative h-[142px] overflow-visible rounded-2xl border border-white/80 bg-white/92 backdrop-blur-sm shadow-[0_8px_24px_rgba(4,18,38,0.12)] px-5 py-3">
+          <div className="relative overflow-visible rounded-2xl border border-white/80 bg-white/92 backdrop-blur-sm shadow-[0_8px_24px_rgba(4,18,38,0.12)] px-5 py-3">
             <div className="group/title relative min-w-0">
               <h1
                 className="block w-full cursor-default truncate pr-1 text-2xl xl:text-[2rem] font-black leading-tight text-slate-900"
@@ -1595,7 +1595,7 @@ const AdDetails = () => {
               </div>
             </div>
 
-            <div className="mt-2 flex items-center justify-between gap-4">
+            <div className="mt-2 flex items-center">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-sm font-bold text-slate-600">
                   <MapPin size={15} className="text-sky-600 shrink-0" />
@@ -1610,41 +1610,6 @@ const AdDetails = () => {
                     <Clock size={13} />
                     {timeStr}
                   </span>
-                </div>
-              </div>
-
-              <div className="shrink-0">
-                <div className="relative min-w-[205px] overflow-hidden rounded-2xl border-2 border-cyan-100/90 bg-gradient-to-br from-[#0a467d] via-[#063b70] to-[#082d58] px-4 py-3 shadow-[0_10px_26px_rgba(5,35,70,0.28),inset_0_0_0_1px_rgba(255,255,255,0.35),inset_0_1px_10px_rgba(255,255,255,0.08)]">
-                  <div className="pointer-events-none absolute inset-[4px] rounded-[12px] border border-white/45" />
-                  <div className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-cyan-100/90 to-transparent" />
-                  <div className="pointer-events-none absolute -right-8 -top-10 h-24 w-24 rounded-full bg-sky-300/10 blur-2xl" />
-
-                  <div className="relative z-10 flex items-center gap-3.5">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/5">
-                      <Anchor size={30} strokeWidth={2.15} className="text-white drop-shadow-[0_2px_5px_rgba(0,0,0,0.22)]" />
-                    </div>
-
-                    <div className="min-w-0 text-right">
-                      <div className="text-[11px] font-extrabold uppercase tracking-[0.20em] text-cyan-50/95">
-                        Price
-                      </div>
-                      <div className="mt-0.5 whitespace-nowrap">
-                        {ad.category === '💚 Doações & Solidariedade' ? (
-                          <span className="block text-2xl xl:text-[1.8rem] font-black leading-none tracking-tight text-emerald-200 drop-shadow-sm">
-                            Free 💚
-                          </span>
-                        ) : (ad as any).priceOnRequest || !hasPrice ? (
-                          <span className="block text-lg xl:text-xl font-black leading-none tracking-tight text-white drop-shadow-sm">
-                            On Request
-                          </span>
-                        ) : (
-                          <span className="block text-2xl xl:text-[2rem] font-black leading-none tracking-[-0.035em] text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.24)]">
-                            {formatPrice(ad.price, ad.country)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>
@@ -2071,11 +2036,48 @@ const AdDetails = () => {
 
         {/* LADO DIREITO: Dados, Vendedor e WhatsApp */}
         <div className="lg:col-span-3 space-y-6">
-          <div className="bg-[rgba(226,238,245,0.84)] backdrop-blur-[14px] rounded-[2rem] border border-white/70 shadow-[0_12px_32px_rgba(3,24,46,0.16),inset_0_1px_0_rgba(255,255,255,0.75)] p-6 md:p-8 space-y-6">
+          <div className="bg-[rgba(226,238,245,0.84)] backdrop-blur-[14px] rounded-[2rem] border border-white/70 shadow-[0_12px_32px_rgba(3,24,46,0.16),inset_0_1px_0_rgba(255,255,255,0.75)] p-3 xl:p-5 2xl:p-8 space-y-6">
 
             {/* Contact actions — responsive and claim-aware */}
-            <div className="bg-white/58 backdrop-blur-md rounded-2xl p-4 md:p-5 border border-white/70 space-y-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.60)]">
+            <div className="bg-white/58 backdrop-blur-md rounded-2xl p-3 xl:p-4 2xl:p-5 border border-white/70 space-y-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.60)]">
               <div className="flex flex-col gap-3">
+                <div className="w-full min-w-0">
+                  <div className="relative w-full min-w-0 overflow-hidden rounded-2xl border-2 border-cyan-100/90 bg-gradient-to-br from-[#0a467d] via-[#063b70] to-[#082d58] px-2.5 py-3 xl:px-3 2xl:px-4 shadow-[0_10px_26px_rgba(5,35,70,0.28),inset_0_0_0_1px_rgba(255,255,255,0.35),inset_0_1px_10px_rgba(255,255,255,0.08)]">
+                    <div className="pointer-events-none absolute inset-[4px] rounded-[12px] border border-white/45" />
+                    <div className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-cyan-100/90 to-transparent" />
+                    <div className="pointer-events-none absolute -right-8 -top-10 h-24 w-24 rounded-full bg-sky-300/10 blur-2xl" />
+
+                    <div className="relative z-10 flex min-w-0 items-center justify-center gap-2 xl:gap-3">
+                      <div className="flex h-8 w-8 xl:h-10 xl:w-10 2xl:h-12 2xl:w-12 shrink-0 items-center justify-center rounded-xl bg-white/5">
+                        <Anchor size={30} strokeWidth={2.15} className="h-5 w-5 xl:h-6 xl:w-6 2xl:h-[30px] 2xl:w-[30px] text-white drop-shadow-[0_2px_5px_rgba(0,0,0,0.22)]" />
+                      </div>
+
+                      <div className="min-w-0 flex-1 text-center [container-type:inline-size]">
+                        <div className="text-[11px] font-extrabold uppercase tracking-[0.20em] text-cyan-50/95">
+                          Price
+                        </div>
+                        <div className="mt-0.5 break-words">
+                          {ad.category === '💚 Doações & Solidariedade' ? (
+                            <span className="block text-lg xl:text-xl 2xl:text-[1.8rem] font-black leading-none tracking-tight text-emerald-200 drop-shadow-sm">
+                              Free 💚
+                            </span>
+                          ) : (ad as any).priceOnRequest || !hasPrice ? (
+                            <span className="block text-base xl:text-lg 2xl:text-xl font-black leading-none tracking-tight text-white drop-shadow-sm">
+                              On Request
+                            </span>
+                          ) : (
+                            <span
+                              className="block whitespace-nowrap tabular-nums font-black leading-none tracking-[-0.035em] text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.24)]"
+                              style={{ fontSize: `min(1.5rem, ${100 / (Math.max(1, formatPrice(ad.price, ad.country).length) * 0.72)}cqw)` }}
+                            >
+                              {formatPrice(ad.price, ad.country)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
                 {(ad as any).moreInfoUrl && /^https?:\/\//i.test((ad as any).moreInfoUrl) && (
                   <a
                     href={(ad as any).moreInfoUrl}
