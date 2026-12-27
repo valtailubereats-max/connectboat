@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { InitialListingSeo } from '../components/ListingSeo';
@@ -12,7 +12,10 @@ import {
   doc, updateDoc, increment, setDoc, collection, query, where, limit, getDoc, serverTimestamp, Timestamp, onSnapshot 
 } from 'firebase/firestore';
 import { db, getDocWithCacheFallback, getDocsWithCacheFallback, parseFirestoreDate, handleFirestoreError, OperationType } from '../firebase';
-import { Ad, UserProfile, Review, getRegionForCity } from '../types';
+import { Ad, UserProfile, Review, getRegionForCity, UK_CITIES, PORTUGAL_CITIES } from '../types';
+import { useSettings } from '../context/SettingsContext';
+import { LocationDoc, subscribeToCustomLocations, combineAndSortCities } from '../utils/locationService';
+import ExploreFiltersPanel from '../components/ExploreFiltersPanel';
 import { useAuth } from '../context/AuthContext';
 import { formatPrice, getAdUrl, extractIdFromSlug, getAdLocationLabel, isPubliclyIndexableAd, isUnitedKingdomCountry } from '../utils';
 import { formatDistanceToNow } from 'date-fns';
@@ -37,6 +40,56 @@ const AdDetails = () => {
   const location = useLocation();
 
   const [ad, setAd] = useState<Ad | null>(null);
+
+  const { settings, categories } = useSettings();
+  const [exploreLocations, setExploreLocations] = useState<LocationDoc[]>([]);
+  useEffect(() => {
+    // One shared subscription for both responsive layouts.
+    return subscribeToCustomLocations(setExploreLocations);
+  }, []);
+  const exploreCountry = settings?.enablePortugalMarket === true && profile?.country === 'Portugal'
+    ? 'Portugal' : 'Reino Unido';
+  const exploreCities = useMemo(() => {
+    const listingCity = ad?.city?.trim();
+    return combineAndSortCities(
+      exploreCountry === 'Portugal' ? PORTUGAL_CITIES : UK_CITIES,
+      [
+        ...exploreLocations,
+        ...(listingCity ? [{
+          id: `ad-${ad?.id || listingCity}`,
+          name: listingCity,
+          normalizedName: listingCity.toLowerCase(),
+          region: ad?.region || getRegionForCity(listingCity),
+          country: ad?.country,
+        }] : []),
+      ]
+    );
+  }, [exploreCountry, exploreLocations, ad?.city, ad?.id, ad?.region, ad?.country]);
+
+  const openExploreResults = (key: 'category' | 'city', value: string) => {
+    if (key === 'category' && value === '__cheap_boats__') {
+      navigate('/cheap-boats');
+      return;
+    }
+    const params = new URLSearchParams();
+    if (value !== 'Todas') params.set(key, value);
+    // The homepage already understands category, city and country query parameters.
+    params.set('country', exploreCountry);
+    navigate(`/?${params.toString()}`);
+  };
+
+  const exploreFiltersPanel = (
+    <ExploreFiltersPanel
+      categories={categories}
+      cities={exploreCities}
+      category="Todas"
+      city="Todas"
+      onCategoryChange={(value) => openExploreResults('category', value)}
+      onCityChange={(value) => openExploreResults('city', value)}
+      onOpenFilters={() => navigate('/', { state: { openExploreFilters: true } })}
+    />
+  );
+
   const isService = ad ? (ad.category === 'Boat Services' || ad.category === 'Serviços' || ad.category?.includes('Services') || ad.category?.includes('Serviços')) : false;
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -2199,6 +2252,8 @@ const AdDetails = () => {
             </div>
           </div>
 
+          {exploreFiltersPanel}
+
           {/* Reivindicar Card no Desktop */}
           {ad.isClaimableBusiness && (ad.claimStatus === 'unclaimed' || !ad.claimStatus) && (
             <div className="bg-gradient-to-br from-indigo-50/70 to-amber-50/20 border border-indigo-100 rounded-[2rem] p-6 md:p-8 shadow-xl space-y-4 text-left animate-fade-in">
@@ -2789,6 +2844,8 @@ const AdDetails = () => {
             </p>
           </div>
         </div>
+
+        {exploreFiltersPanel}
 
       </div> {/* closes block lg:hidden */}
 
