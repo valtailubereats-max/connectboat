@@ -454,7 +454,7 @@ const AdDetails = () => {
 
   const handleOpenClaimModal = () => {
     if (!user) {
-      navigate(`/login?message=${encodeURIComponent('Para reivindicar este negócio, faça login ou crie uma conta gratuita.')}&redirect=${encodeURIComponent(location.pathname)}`);
+      navigate(`/login?message=${encodeURIComponent('To claim this business, please log in or create a free account.')}&redirect=${encodeURIComponent(location.pathname)}`);
       return;
     }
     setShowClaimModal(true);
@@ -464,7 +464,7 @@ const AdDetails = () => {
     e.preventDefault();
     if (!ad || !user) return;
     if (!claimName.trim() || !claimPhone.trim() || !claimEmail.trim()) {
-      showToastMsg('error', 'Por favor preencha todos os campos obrigatórios.');
+      showToastMsg('error', 'Please fill in all required fields.');
       return;
     }
     setClaimSubmitting(true);
@@ -492,7 +492,7 @@ const AdDetails = () => {
         throw writeErr;
       }
       
-      showToastMsg('success', 'Pedido de referência submetido com sucesso! Será analisado pela administração.');
+      showToastMsg('success', 'Referral request submitted successfully! It will be reviewed by our team.');
       setShowClaimModal(false);
     } catch (err) {
       console.error('Erro ao submeter pedido de reivindicação:', err);
@@ -533,7 +533,7 @@ const AdDetails = () => {
         if (!active) return;
 
         if (!adSnap.exists()) {
-          setErrorMsg('Anúncio não encontrado ou já expirado.');
+          setErrorMsg('Listing not found or already expired.');
           setLoading(false);
           return;
         }
@@ -541,7 +541,7 @@ const AdDetails = () => {
         const adData = { id: adSnap.id, ...adSnap.data() } as Ad;
 
         if ((adData.isHidden || adData.isArchived) && user?.email !== 'valtailubereats@gmail.com' && user?.uid !== adData.sellerId) {
-          setErrorMsg('Este anúncio encontra-se temporariamente em standby / oculto pela administração.');
+          setErrorMsg('This listing is temporarily on standby / hidden by the administration.');
           setLoading(false);
           return;
         }
@@ -587,7 +587,7 @@ const AdDetails = () => {
         }
       } catch (err) {
         console.error('Erro ao carregar anúncio:', err);
-        setErrorMsg('Erro de rede ao conectar à base de dados. Tente novamente.');
+        setErrorMsg('Network error connecting to the database. Please try again.');
       } finally {
         if (active) setLoading(false);
       }
@@ -926,7 +926,7 @@ const AdDetails = () => {
   const registerInterest = async (method: ContactMethod = 'whatsapp'): Promise<{ success: boolean; error?: string; bypassed?: boolean }> => {
     if (!user || !ad) {
       console.warn('[AdDetails] Cannot register interest: user or ad is missing.');
-      return { success: false, error: 'Sessão expirada ou anúncio indisponível.' };
+      return { success: false, error: 'Session expired or listing unavailable.' };
     }
 
     // 3. Em adInterests: não usar sellerId vazio. se ad.sellerId estiver ausente, não gravar adInterest e registrar erro claro no console. não tentar notification. abrir WhatsApp normalmente.
@@ -1225,11 +1225,11 @@ const AdDetails = () => {
     e.preventDefault();
     if (!ad) return;
     if (!user) {
-      alert('Faça login primeiro para denunciar este anúncio.');
+      alert('Please log in first to report this listing.');
       return;
     }
     if (!reportReason) {
-      alert('Por favor, selecione o motivo da denúncia.');
+      alert('Please select a reason for reporting.');
       return;
     }
 
@@ -1245,7 +1245,7 @@ const AdDetails = () => {
         status: 'pending',
         createdAt: new Date()
       });
-      alert('Denúncia enviada à nossa equipa. Agradecemos a ajuda na segurança!');
+      alert('Report sent to our team. Thank you for helping keep ConnectBoat safe!');
       setShowReportModal(false);
       setReportReason('');
       setReportDetails('');
@@ -1263,7 +1263,7 @@ const AdDetails = () => {
         <InitialListingSeo />
         <div className="max-w-4xl mx-auto px-4 py-12 flex flex-col items-center justify-center min-h-[50vh]">
           <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mb-4" />
-          <span className="text-slate-500 font-medium">A carregar anúncio...</span>
+          <span className="text-slate-500 font-medium">Loading listing...</span>
         </div>
       </>
     );
@@ -1705,7 +1705,7 @@ const AdDetails = () => {
                     pauseVideos();
                     setCurrentImageIndex((prev) => (prev === mediaItems.length - 1 ? 0 : prev + 1));
                   }}
-                  aria-label="Próximo"
+                  aria-label="Next"
                   className="absolute right-4 top-1/2 -translate-y-1/2 p-2.5 bg-[#1E5F9E]/90 hover:bg-[#2878BD] backdrop-blur-md rounded-full text-white shadow-md z-20"
                 >
                   <ChevronRight size={20} />
@@ -1752,7 +1752,7 @@ const AdDetails = () => {
                   ) : (
                     <img 
                       src={item.url} 
-                      alt={`Miniatura ${i}`} 
+                      alt={`Thumbnail ${i}`} 
                       className="w-full h-full object-cover" 
                       style={item.imageIndex === 0 ? {
                         objectPosition: ad.imagePositionX !== undefined && ad.imagePositionY !== undefined
@@ -1903,7 +1903,7 @@ const AdDetails = () => {
                   <div className="space-y-3">
                     <div className="flex items-center gap-2 text-sm font-black uppercase tracking-[0.08em] text-slate-800">
                       <Ruler size={16} className="text-teal-600" />
-                      <span>Dimensões & Casco</span>
+                      <span>Dimensions & Hull</span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {ad.length && (
@@ -1939,7 +1939,7 @@ const AdDetails = () => {
                   <div className="space-y-3">
                     <div className="flex items-center gap-2 text-sm font-black uppercase tracking-[0.08em] text-slate-800">
                       <Gauge size={16} className="text-amber-600" />
-                      <span>Motorização & Performance</span>
+                      <span>Engine & Performance</span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {ad.engineBrand && (
@@ -1950,7 +1950,7 @@ const AdDetails = () => {
                       )}
                       {ad.horsepower && (
                         <div className="p-3 bg-slate-50/80 rounded-2xl border border-slate-100">
-                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Potência Total</span>
+                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Power</span>
                           <span className="text-xs sm:text-sm font-black text-slate-900 block mt-0.5">{ad.horsepower}</span>
                         </div>
                       )}
@@ -1962,7 +1962,7 @@ const AdDetails = () => {
                       )}
                       {ad.fuelType && (
                         <div className="p-3 bg-slate-50/80 rounded-2xl border border-slate-100">
-                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Combustível</span>
+                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Fuel</span>
                           <span className="text-xs sm:text-sm font-black text-slate-900 block mt-0.5">{ad.fuelType}</span>
                         </div>
                       )}
@@ -1975,7 +1975,7 @@ const AdDetails = () => {
                   <div className="space-y-3">
                     <div className="flex items-center gap-2 text-sm font-black uppercase tracking-[0.08em] text-slate-800">
                       <Bed size={16} className="text-indigo-600" />
-                      <span>Acomodações & Habitabilidade</span>
+                      <span>Accommodation & Living</span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {ad.cabins && (
@@ -2010,8 +2010,8 @@ const AdDetails = () => {
                     <div className="flex flex-wrap gap-3">
                       {ad.trailerIncluded && (
                         <div className="p-3 bg-slate-50/80 rounded-2xl border border-slate-100 min-w-[140px]">
-                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Reboque Incluído</span>
-                          <span className="text-xs sm:text-sm font-black text-slate-900 block mt-0.5">{ad.trailerIncluded === 'Yes' ? 'Sim' : ad.trailerIncluded === 'No' ? 'Não' : ad.trailerIncluded}</span>
+                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Trailer Included</span>
+                          <span className="text-xs sm:text-sm font-black text-slate-900 block mt-0.5">{ad.trailerIncluded === 'Yes' ? 'Yes' : ad.trailerIncluded === 'No' ? 'No' : ad.trailerIncluded}</span>
                         </div>
                       )}
                       {ad.vatPaid === 'Yes' && (
@@ -2021,7 +2021,7 @@ const AdDetails = () => {
                       )}
                       {ad.ceCertified === 'Yes' && (
                         <span className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-indigo-50 text-indigo-900 text-xs font-black border border-indigo-200">
-                          <Check size={16} className="text-indigo-600" /> Certificação CE Válida
+                          <Check size={16} className="text-indigo-600" /> Valid CE Certification
                         </span>
                       )}
                     </div>
@@ -2496,7 +2496,7 @@ const AdDetails = () => {
                   ) : (
                     <img 
                       src={item.url} 
-                      alt={`Miniatura ${i}`} 
+                      alt={`Thumbnail ${i}`} 
                       className="w-full h-full object-cover"
                       style={item.imageIndex === 0 ? {
                         objectPosition: ad.imagePositionX !== undefined && ad.imagePositionY !== undefined

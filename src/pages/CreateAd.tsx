@@ -1989,8 +1989,8 @@ const CreateAd = () => {
             const notifId = `pending_${targetAdId}_${staffUid}_${Date.now()}`;
             const notifData = {
               userId: staffUid,
-              title: 'Novo anúncio pendente',
-              message: `Há um novo anúncio aguardando aprovação: "${finalAdData.title}"`,
+              title: 'New listing pending',
+              message: `A new listing is awaiting approval: "${finalAdData.title}"`,
               createdAt: serverTimestamp(),
               read: false,
               adId: targetAdId,
@@ -2572,7 +2572,7 @@ const CreateAd = () => {
       if (data.success && data.url) {
         window.location.href = data.url;
       } else {
-        alert(data.errorMessage || data.error || 'Erro ao iniciar sessão do Stripe Checkout.');
+        alert(data.errorMessage || data.error || 'Error starting the Stripe Checkout session.');
         setLoading(false);
       }
     } catch (err: any) {

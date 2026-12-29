@@ -28,7 +28,7 @@ const Convite: React.FC = () => {
         }
 
         // Determinar país/comunidade ativa se disponível
-        const savedCountry = localStorage.getItem('selectedCountry') || 'Não selecionado';
+        const savedCountry = localStorage.getItem('selectedCountry') || 'Not selected';
 
         // Detetar tipo de dispositivo de forma simples no userAgent
         const ua = navigator.userAgent;
@@ -67,7 +67,7 @@ const Convite: React.FC = () => {
     setLoading(true);
 
     try {
-      const savedCountry = localStorage.getItem('selectedCountry') || 'Não selecionado';
+      const savedCountry = localStorage.getItem('selectedCountry') || 'Not selected';
       const ua = navigator.userAgent;
       let device = 'Desktop';
       if (/Mobi|Android|iPhone|iPad/i.test(ua)) {
