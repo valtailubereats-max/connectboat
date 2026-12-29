@@ -2895,19 +2895,40 @@ const AdDetails = () => {
 
       {/* STICKY MOBILE ACTION BAR */}
       <div className="lg:hidden fixed bottom-0 left-0 right-0 z-[140] bg-white/95 backdrop-blur-md border-t border-slate-200 px-2.5 py-2.5 shadow-2xl flex items-center gap-2">
-        <div className="flex flex-col shrink-0 min-w-[68px]">
-          <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Price</span>
-          <span className="text-xs sm:text-sm font-black text-indigo-600 leading-tight">
-            {(ad as any).priceOnRequest || !hasPrice
-              ? 'On Request'
-              : formatPrice(ad.price, ad.country)}
-          </span>
+        <div className="relative shrink-0 overflow-hidden rounded-xl border-2 border-cyan-100/90 bg-gradient-to-br from-[#0a467d] via-[#063b70] to-[#082d58] px-2.5 py-1.5 shadow-[0_7px_18px_rgba(5,35,70,0.24),inset_0_0_0_1px_rgba(255,255,255,0.32)]">
+          <div className="pointer-events-none absolute inset-[3px] rounded-[8px] border border-white/40" />
+          <div className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-cyan-100/90 to-transparent" />
+          <div className="relative z-10 flex items-center gap-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/5">
+              <Anchor size={20} strokeWidth={2.15} className="text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.22)]" />
+            </div>
+            <div className="min-w-0 text-right">
+              <div className="text-[8px] font-extrabold uppercase tracking-[0.18em] text-cyan-50/95">
+                Price
+              </div>
+              <div className="mt-0.5 whitespace-nowrap">
+                {ad.category === '💚 Doações & Solidariedade' ? (
+                  <span className="block text-[14px] sm:text-[16px] font-black leading-none tracking-tight text-emerald-200 drop-shadow-sm">
+                    Free 💚
+                  </span>
+                ) : (ad as any).priceOnRequest || !hasPrice ? (
+                  <span className="block text-[10px] sm:text-[11px] font-black leading-none tracking-tight text-white drop-shadow-sm">
+                    On Request
+                  </span>
+                ) : (
+                  <span className="block text-[16px] sm:text-[18px] font-black leading-none tracking-[-0.035em] text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.24)]">
+                    {formatPrice(ad.price, ad.country)}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
 
         <button
           onClick={handleShare}
           aria-label="Share listing"
-          className={`shrink-0 w-10 h-10 rounded-xl border flex items-center justify-center transition-all ${
+          className={`shrink-0 w-9 h-10 rounded-xl border flex items-center justify-center transition-all ${
             shareCopied
               ? 'bg-emerald-50 border-emerald-200 text-emerald-600'
               : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
@@ -2919,7 +2940,7 @@ const AdDetails = () => {
         <button
           onClick={() => setShowReportModal(true)}
           aria-label="Report listing"
-          className="shrink-0 w-10 h-10 rounded-xl border border-rose-100 bg-rose-50/70 text-rose-500 hover:bg-rose-50 hover:border-rose-200 flex items-center justify-center transition-all"
+          className="shrink-0 w-9 h-10 rounded-xl border border-rose-100 bg-rose-50/70 text-rose-500 hover:bg-rose-50 hover:border-rose-200 flex items-center justify-center transition-all"
         >
           <ShieldAlert size={16} />
         </button>
@@ -2928,7 +2949,7 @@ const AdDetails = () => {
           onClick={() => setShowSellerProfileModal(true)}
           aria-label="View seller profile and reviews"
           title="Seller profile"
-          className="shrink-0 w-10 h-10 rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 flex items-center justify-center transition-all active:scale-95"
+          className="shrink-0 w-9 h-10 rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 flex items-center justify-center transition-all active:scale-95"
         >
           <UserRound size={18} />
         </button>
