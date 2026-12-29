@@ -133,7 +133,7 @@ export default function Precos() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <div className="inline-flex items-center gap-2 text-emerald-800 font-black text-sm uppercase tracking-wider">
-                <span className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center">£0</span>
+                <span className="w-10 h-8 shrink-0 rounded-xl bg-emerald-600 text-white flex items-center justify-center">£0</span>
                 Marine products & services are free to list
               </div>
               <p className="mt-2 text-sm font-semibold text-emerald-800/90 leading-relaxed">
