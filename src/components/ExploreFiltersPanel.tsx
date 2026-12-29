@@ -26,13 +26,13 @@ export default function ExploreFiltersPanel({
     >
       <label className="relative flex h-11 lg:h-10 w-full items-center gap-2 rounded-xl border border-slate-600 bg-slate-800/80 px-3 text-white transition-colors hover:bg-slate-800">
         <Tag size={17} className="shrink-0 text-sky-200" />
-        <span className="sr-only">All Categories</span>
+        <span className="sr-only">Category</span>
         <select
           value={category}
           onChange={(e) => onCategoryChange(e.target.value)}
           className="w-full min-w-0 appearance-none bg-transparent pr-5 text-sm font-semibold text-white outline-none"
         >
-          <option value="Todas" className="bg-slate-900">All Categories</option>
+          <option value="Todas" className="bg-slate-900">Category</option>
           <option value="__cheap_boats__" className="bg-slate-900">Cheap &amp; Free Boats UK</option>
           {categories.map((c, i) => (
             <option key={i} value={c} className="bg-slate-900">{c}</option>
@@ -43,14 +43,14 @@ export default function ExploreFiltersPanel({
 
       <label className="relative flex h-11 lg:h-10 w-full items-center gap-2 rounded-xl border border-slate-600 bg-slate-800/80 px-3 text-white transition-colors hover:bg-slate-800">
         <MapPin size={17} className="shrink-0 text-sky-200" />
-        <span className="sr-only">All Locations</span>
+        <span className="sr-only">Location</span>
         <select
           value={city}
           onChange={(e) => onCityChange(e.target.value)}
           translate="no"
           className="notranslate w-full min-w-0 appearance-none bg-transparent pr-5 text-sm font-semibold text-white outline-none"
         >
-          <option value="Todas" className="bg-slate-900">All Locations</option>
+          <option value="Todas" className="bg-slate-900">Location</option>
           {cities.map((c, i) => (
             <option key={i} value={c} className="bg-slate-900">{c}</option>
           ))}
