@@ -2928,7 +2928,7 @@ const AdDetails = () => {
         <button
           onClick={handleShare}
           aria-label="Share listing"
-          className={`shrink-0 w-9 h-10 rounded-xl border flex items-center justify-center transition-all ${
+          className={`shrink-0 w-[34px] h-10 rounded-xl border flex items-center justify-center transition-all ${
             shareCopied
               ? 'bg-emerald-50 border-emerald-200 text-emerald-600'
               : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
@@ -2940,7 +2940,7 @@ const AdDetails = () => {
         <button
           onClick={() => setShowReportModal(true)}
           aria-label="Report listing"
-          className="shrink-0 w-9 h-10 rounded-xl border border-rose-100 bg-rose-50/70 text-rose-500 hover:bg-rose-50 hover:border-rose-200 flex items-center justify-center transition-all"
+          className="shrink-0 w-[34px] h-10 rounded-xl border border-rose-100 bg-rose-50/70 text-rose-500 hover:bg-rose-50 hover:border-rose-200 flex items-center justify-center transition-all"
         >
           <ShieldAlert size={16} />
         </button>
@@ -2949,7 +2949,7 @@ const AdDetails = () => {
           onClick={() => setShowSellerProfileModal(true)}
           aria-label="View seller profile and reviews"
           title="Seller profile"
-          className="shrink-0 w-9 h-10 rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 flex items-center justify-center transition-all active:scale-95"
+          className="shrink-0 w-[34px] h-10 rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 flex items-center justify-center transition-all active:scale-95"
         >
           <UserRound size={18} />
         </button>
@@ -2981,7 +2981,7 @@ const AdDetails = () => {
           )}
           <span className="truncate">
             {isUnclaimed
-              ? 'Awaiting Owner Claim'
+              ? 'Claim Listing'
               : (() => {
                   const methods = getContactMethods();
                   if (methods.length === 1 && methods[0] === 'source') return 'View Original Listing';
