@@ -460,10 +460,10 @@ const Cookies = () => {
               ConnectBoat
               <br />
               <a
-                href="mailto:contato@connectboat.co.uk"
+                href="mailto:contact@connectboat.co.uk"
                 className="text-emerald-600 hover:underline"
               >
-                contato@connectboat.co.uk
+                contact@connectboat.co.uk
               </a>
             </p>
           </section>

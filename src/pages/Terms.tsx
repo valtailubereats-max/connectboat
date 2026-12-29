@@ -371,10 +371,10 @@ const Terms = () => {
               Requests relating to cancellation, duplicate payment, billing errors or refunds for
               ConnectBoat platform services should be sent to{' '}
               <a
-                href="mailto:contato@connectboat.co.uk"
+                href="mailto:contact@connectboat.co.uk"
                 className="font-bold text-indigo-600 hover:underline"
               >
-                contato@connectboat.co.uk
+                contact@connectboat.co.uk
               </a>
               . To cancel, please send a clear statement of your decision together with your name and,
               where available, your order or listing reference. Where a refund is legally due, it will
@@ -502,10 +502,10 @@ const Terms = () => {
               Questions about these Terms, platform-service payments, complaints or legal matters may be
               sent to{' '}
               <a
-                href="mailto:contato@connectboat.co.uk"
+                href="mailto:contact@connectboat.co.uk"
                 className="font-bold text-indigo-600 hover:underline"
               >
-                contato@connectboat.co.uk
+                contact@connectboat.co.uk
               </a>
               .
             </p>

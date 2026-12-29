@@ -19,6 +19,7 @@ const ADMIN_EMAILS = new Set([
   'valtail@gmail.com',
   'generalsales2021@gmail.com',
   'contato@connectboat.co.uk',
+  'contact@connectboat.co.uk',
 ]);
 
 let stripeClient: Stripe | null = null;
@@ -49,7 +50,7 @@ async function sendPaymentEmail(
 
   const emailReplyTo =
     process.env.EMAIL_REPLY_TO ||
-    'contato@connectboat.co.uk';
+    'contact@connectboat.co.uk';
 
   if (!toEmail || !toEmail.includes('@')) return;
 
@@ -106,8 +107,8 @@ async function sendPaymentEmail(
 
                 <p style="font-size:12px;color:#64748b;margin:0;">
                   If you have any questions, please write to us at
-                  <a href="mailto:contato@connectboat.co.uk" style="color:#0284c7;">
-                    contato@connectboat.co.uk
+                  <a href="mailto:contact@connectboat.co.uk" style="color:#0284c7;">
+                    contact@connectboat.co.uk
                   </a>.
                 </p>
               </div>
@@ -1052,7 +1053,7 @@ export default async function stripeWebhookHandler(
               try {
                 const adminEmail =
                   process.env.ADMIN_NOTIFICATION_EMAIL ||
-                  'contato@connectboat.co.uk';
+                  'contact@connectboat.co.uk';
 
                 const resendApiKey =
                   process.env.RESEND_API_KEY;
@@ -1063,7 +1064,7 @@ export default async function stripeWebhookHandler(
 
                 const emailReplyTo =
                   process.env.EMAIL_REPLY_TO ||
-                  'contato@connectboat.co.uk';
+                  'contact@connectboat.co.uk';
 
                 const amountPaid =
                   session.amount_total !=
@@ -1237,7 +1238,7 @@ export default async function stripeWebhookHandler(
 
                 const emailReplyTo =
                   process.env.EMAIL_REPLY_TO ||
-                  'contato@connectboat.co.uk';
+                  'contact@connectboat.co.uk';
 
                 const amountPaid =
                   session.amount_total != null
@@ -1309,7 +1310,7 @@ export default async function stripeWebhookHandler(
 
                                 <p style="font-size:12px;color:#64748b;margin-top:28px;">
                                   Questions? Contact us at
-                                  <a href="mailto:contato@connectboat.co.uk">contato@connectboat.co.uk</a>.
+                                  <a href="mailto:contact@connectboat.co.uk">contact@connectboat.co.uk</a>.
                                 </p>
                               </div>
                             </div>
@@ -1915,7 +1916,7 @@ export default async function stripeWebhookHandler(
                 'ConnectBoat <no-reply@connectboat.co.uk>';
               const emailReplyTo =
                 process.env.EMAIL_REPLY_TO ||
-                'contato@connectboat.co.uk';
+                'contact@connectboat.co.uk';
 
               await fetch('https://api.resend.com/emails', {
                 method: 'POST',
@@ -1939,7 +1940,7 @@ export default async function stripeWebhookHandler(
                         <p><strong>Amount:</strong> £${confirmedAmountPaid.toFixed(2)}</p>
                       </div>
                       <p>Return to ConnectBoat to create your banner with the AI Banner Creator. Your final design will be reviewed before it goes live.</p>
-                      <p style="font-size:12px;color:#64748b;">Questions? Reply to this email or contact contato@connectboat.co.uk.</p>
+                      <p style="font-size:12px;color:#64748b;">Questions? Reply to this email or contact contact@connectboat.co.uk.</p>
                     </div>
                   `,
                 }),

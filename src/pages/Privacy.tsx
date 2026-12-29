@@ -98,10 +98,10 @@ const Privacy = () => {
               of the personal data described in this Privacy Policy. Privacy questions and requests
               may be sent to{' '}
               <a
-                href="mailto:contato@connectboat.co.uk"
+                href="mailto:contact@connectboat.co.uk"
                 className="font-bold text-indigo-600 hover:underline"
               >
-                contato@connectboat.co.uk
+                contact@connectboat.co.uk
               </a>
               .
             </p>
@@ -558,10 +558,10 @@ const Privacy = () => {
             <p className="text-slate-600 leading-relaxed mt-4">
               To exercise a privacy right, contact{' '}
               <a
-                href="mailto:contato@connectboat.co.uk"
+                href="mailto:contact@connectboat.co.uk"
                 className="font-bold text-indigo-600 hover:underline"
               >
-                contato@connectboat.co.uk
+                contact@connectboat.co.uk
               </a>
               . We may need to verify your identity before completing a request.
             </p>
@@ -644,10 +644,10 @@ const Privacy = () => {
               ConnectBoat
               <br />
               <a
-                href="mailto:contato@connectboat.co.uk"
+                href="mailto:contact@connectboat.co.uk"
                 className="text-indigo-600 hover:underline"
               >
-                contato@connectboat.co.uk
+                contact@connectboat.co.uk
               </a>
             </p>
           </section>

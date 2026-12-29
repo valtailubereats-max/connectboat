@@ -120,7 +120,7 @@ async function sendPaymentEmailDirect(recipientEmail: string, data: any) {
   }
 
   const fromEmail = process.env.EMAIL_FROM || 'ConnectBoat <no-reply@connectboat.co.uk>';
-  const replyTo = process.env.EMAIL_REPLY_TO || 'contato@connectboat.co.uk';
+  const replyTo = process.env.EMAIL_REPLY_TO || 'contact@connectboat.co.uk';
 
   let baseUrl = process.env.PUBLIC_SITE_URL || process.env.SITE_URL || process.env.APP_URL || 'https://www.connectboat.co.uk';
   baseUrl = baseUrl.replace(/\/$/, '');
@@ -225,14 +225,14 @@ async function sendPaymentEmailDirect(recipientEmail: string, data: any) {
                     <a href="${data.manageUrl || `${baseUrl}/profile`}" target="_blank" style="background-color: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 12px 22px; text-decoration: none; font-weight: bold; border-radius: 8px; display: inline-block; font-size: 14px; margin-bottom: 8px;">My Listings</a>
                   </div>
                   <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 30px 0;">
-                  <p style="font-size: 12px; color: #64748b; margin: 0;">Need assistance or have questions? Contact us at <a href="mailto:contato@connectboat.co.uk" style="color: #0284c7; text-decoration: underline;">contato@connectboat.co.uk</a>.</p>
+                  <p style="font-size: 12px; color: #64748b; margin: 0;">Need assistance or have questions? Contact us at <a href="mailto:contact@connectboat.co.uk" style="color: #0284c7; text-decoration: underline;">contact@connectboat.co.uk</a>.</p>
                 </td>
               </tr>
               <tr style="background-color: #f1f5f9;">
                 <td style="padding: 20px; text-align: center; color: #64748b; font-size: 12px;">
                   <p style="margin: 0 0 6px 0; font-weight: 700;">ConnectBoat UK</p>
                   <p style="margin: 0;">United Kingdom Marine & Boat Marketplace</p>
-                  <p style="margin: 12px 0 0 0; font-size: 10px; color: #94a3b8;">This is an automated notification. Please write to contato@connectboat.co.uk for customer support.</p>
+                  <p style="margin: 12px 0 0 0; font-size: 10px; color: #94a3b8;">This is an automated notification. Please write to contact@connectboat.co.uk for customer support.</p>
                 </td>
               </tr>
             </table>

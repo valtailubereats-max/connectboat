@@ -243,7 +243,7 @@ async function sendRefundEmailDirect(
 
   const replyTo =
     process.env.EMAIL_REPLY_TO ||
-    'contato@connectboat.co.uk';
+    'contact@connectboat.co.uk';
 
   const currency = (data.currency || 'GBP').toUpperCase();
   const amountFormatted = new Intl.NumberFormat('en-GB', {

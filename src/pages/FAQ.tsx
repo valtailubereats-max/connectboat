@@ -59,7 +59,7 @@ const FAQ = () => {
     },
     {
       question: 'How do I contact support?',
-      answer: 'Reach out to us via direct support or email contato@connectboat.co.uk. Our team is available to assist you with any questions.'
+      answer: 'Reach out to us via direct support or email contact@connectboat.co.uk. Our team is available to assist you with any questions.'
     }
   ];
 
@@ -168,16 +168,16 @@ const FAQ = () => {
                         className="overflow-hidden"
                       >
                         <p className="text-sm text-slate-600 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-100" id={`faq-answer-${index}`}>
-                          {item.answer.includes('contato@connectboat.co.uk') ? (
+                          {item.answer.includes('contact@connectboat.co.uk') ? (
                             <>
-                              {item.answer.split('contato@connectboat.co.uk')[0]}
+                              {item.answer.split('contact@connectboat.co.uk')[0]}
                               <a
-                                href="mailto:contato@connectboat.co.uk"
+                                href="mailto:contact@connectboat.co.uk"
                                 className="text-indigo-600 hover:underline font-semibold cursor-pointer"
                               >
-                                contato@connectboat.co.uk
+                                contact@connectboat.co.uk
                               </a>
-                              {item.answer.split('contato@connectboat.co.uk')[1]}
+                              {item.answer.split('contact@connectboat.co.uk')[1]}
                             </>
                           ) : (
                             item.answer
@@ -209,7 +209,7 @@ const FAQ = () => {
               <MessageCircle size={16} /> WhatsApp Support
             </a>
             <a
-              href="mailto:contato@connectboat.co.uk"
+              href="mailto:contact@connectboat.co.uk"
               className="flex items-center justify-center gap-2 px-5 py-2.5 bg-white border border-slate-200 text-slate-700 font-bold text-xs rounded-xl hover:bg-slate-50 shadow-sm transition-all uppercase tracking-wider cursor-pointer"
               id="faq-email-support-link"
             >

@@ -870,7 +870,7 @@ function generateConnectBoatTemplate(title: string, bodyContent: string, ctaLink
                   ${ctaButton}
                   <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 30px 0;">
                   <p style="font-size: 12px; color: #64748b; margin: 0;">
-                    Need assistance or have questions? Contact us at <a href="mailto:contato@connectboat.co.uk" style="color: #0284c7; text-decoration: underline;">contato@connectboat.co.uk</a>.
+                    Need assistance or have questions? Contact us at <a href="mailto:contact@connectboat.co.uk" style="color: #0284c7; text-decoration: underline;">contact@connectboat.co.uk</a>.
                   </p>
                 </td>
               </tr>
@@ -881,7 +881,7 @@ function generateConnectBoatTemplate(title: string, bodyContent: string, ctaLink
                   <p style="margin: 0 0 6px 0; font-weight: 700;">ConnectBoat UK</p>
                   <p style="margin: 0;">United Kingdom Marine & Boat Marketplace</p>
                   <p style="margin: 12px 0 0 0; font-size: 10px; color: #94a3b8;">
-                    This is an automated notification. Please write to contato@connectboat.co.uk for customer support.
+                    This is an automated notification. Please write to contact@connectboat.co.uk for customer support.
                   </p>
                 </td>
               </tr>
@@ -1256,7 +1256,7 @@ export async function sendEmailDirect(to: string | string[], template: string, d
   const { subject, html } = renderEmail(template, data);
 
   const emailFrom = process.env.EMAIL_FROM || 'ConnectBoat <no-reply@connectboat.co.uk>';
-  const emailReplyTo = process.env.EMAIL_REPLY_TO || 'contato@connectboat.co.uk';
+  const emailReplyTo = process.env.EMAIL_REPLY_TO || 'contact@connectboat.co.uk';
   const resendApiKey = process.env.RESEND_API_KEY;
 
   if (resendApiKey) {
@@ -1402,7 +1402,7 @@ export default async function handler(req: any, res: any) {
     const { subject, html } = renderEmail(template, data);
 
     const emailFrom = process.env.EMAIL_FROM || 'ConnectBoat <no-reply@connectboat.co.uk>';
-    const defaultReplyTo = process.env.EMAIL_REPLY_TO || 'contato@connectboat.co.uk';
+    const defaultReplyTo = process.env.EMAIL_REPLY_TO || 'contact@connectboat.co.uk';
     const authenticatedReplyEmail =
       typeof decodedUser?.email === 'string' && decodedUser.email.includes('@')
         ? decodedUser.email.trim().toLowerCase()
