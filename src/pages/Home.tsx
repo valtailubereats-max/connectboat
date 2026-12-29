@@ -1666,7 +1666,7 @@ const Home = () => {
       {/* ============================================================== */}
       <div className="hidden md:flex flex-col gap-4 md:gap-5 max-w-full">
         <Link
-          to="/create-ad"
+          to="/create-ad?voucher=FREE90"
           aria-label="List your boat for free"
           className="group relative flex min-h-[58px] w-full items-center overflow-hidden rounded-2xl border border-sky-400/30 bg-gradient-to-r from-blue-950 via-blue-900 to-cyan-500 px-5 py-2.5 text-white shadow-lg shadow-sky-950/15 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-sky-500/20 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-400/40"
         >
@@ -2272,7 +2272,7 @@ const Home = () => {
       {/* ============================================================== */}
       <div className="flex md:hidden flex-col gap-4 w-full max-w-full overflow-hidden" id="mobile-home-root">
         <Link
-          to="/create-ad"
+          to="/create-ad?voucher=FREE90"
           aria-label="List your boat for free"
           className="group relative flex min-h-[78px] w-full items-center gap-2 overflow-hidden rounded-2xl border border-sky-400/30 bg-gradient-to-r from-blue-950 via-blue-900 to-cyan-500 px-3 py-2.5 text-white shadow-lg shadow-sky-950/20 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-400/40 xs:gap-3 xs:px-4"
         >

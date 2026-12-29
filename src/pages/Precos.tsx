@@ -135,7 +135,7 @@ export default function Precos() {
             </div>
             <button
               type="button"
-              onClick={handlePublishClick}
+              onClick={() => navigate(user ? '/create-ad?voucher=FREE90' : '/login?mode=register')}
               className="shrink-0 px-5 py-3 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white text-sm font-black transition-colors flex items-center justify-center gap-2"
             >
               Start Free Listing <ArrowRight size={16} />

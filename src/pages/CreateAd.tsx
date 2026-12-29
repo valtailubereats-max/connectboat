@@ -241,7 +241,7 @@ const CreateAd = () => {
   const [originalAd, setOriginalAd] = useState<Ad | null>(null);
   const [administrativeExpirationDate, setAdministrativeExpirationDate] = useState('');
   const [brokerDiscount, setBrokerDiscount] = useState(0);
-  const [partnerVoucherCode, setPartnerVoucherCode] = useState('');
+  const [partnerVoucherCode, setPartnerVoucherCode] = useState(() => (new URLSearchParams(location.search).get('voucher') || '').toUpperCase());
   const [partnerVoucher, setPartnerVoucher] = useState<{ partnerCode: string; partnerName: string } | null>(null);
   const [partnerVoucherError, setPartnerVoucherError] = useState('');
   const [validatingPartnerVoucher, setValidatingPartnerVoucher] = useState(false);
@@ -279,6 +279,15 @@ const CreateAd = () => {
       setValidatingPartnerVoucher(false);
     }
   };
+
+  const autoVoucherTriedRef = useRef('');
+  useEffect(() => {
+    const code = partnerVoucherCode.trim().toUpperCase();
+    if (!user || !code || partnerVoucher || validatingPartnerVoucher) return;
+    if (autoVoucherTriedRef.current === code) return;
+    autoVoucherTriedRef.current = code;
+    validatePartnerVoucher();
+  }, [user?.uid, partnerVoucherCode, partnerVoucher]);
 
   const [soldStatusUpdating, setSoldStatusUpdating] = useState(false);
 
@@ -2814,6 +2823,15 @@ const CreateAd = () => {
 
   return (
     <>
+      {!id && (partnerVoucher || partnerVoucherCode.trim().toUpperCase() === 'FREE90') && (
+        <div className={`pointer-events-none fixed bottom-4 left-1/2 -translate-x-1/2 z-[9998] w-[calc(100%-2rem)] max-w-md rounded-2xl border-2 ${normalizeListingPlan(formData.plan) === 'standard' ? 'border-emerald-300 bg-emerald-600' : 'border-amber-300 bg-amber-500'} px-4 py-3 shadow-2xl text-center`} role="status">
+          {normalizeListingPlan(formData.plan) === 'standard' ? (
+            <p className="text-sm font-black text-white leading-snug">🎉 Your Standard listing will be FREE for 90 days with code FREE90</p>
+          ) : (
+            <p className="text-sm font-black text-white leading-snug">⚠️ FREE90 covers the Standard plan only — this plan is paid. Switch back to Standard to list free for 90 days.</p>
+          )}
+        </div>
+      )}
       {planCategoryHint && (
         <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[9999] w-[calc(100%-2rem)] max-w-md rounded-2xl border-2 border-amber-300 bg-white px-4 py-3 shadow-2xl animate-in fade-in zoom-in-95 duration-200" role="alert" aria-live="assertive">
           <div className="flex items-start gap-3">
