@@ -125,6 +125,24 @@ export default function Precos() {
           </p>
         </div>
 
+        <div className="mb-6 rounded-3xl border-2 border-sky-300 bg-gradient-to-r from-blue-950 via-blue-900 to-cyan-600 p-5 md:p-6 shadow-sm text-white">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div className="font-black text-base md:text-lg">🎉 Launch offer: sell your boat free for 90 days</div>
+              <p className="mt-1 text-sm font-medium text-sky-100 leading-relaxed">
+                Use code <span className="font-black text-white bg-white/20 rounded px-1.5 py-0.5">FREE90</span> at checkout for a free Standard listing (90 days, up to 8 photos, no commission). Featured and Premium upgrades are optional and not included.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handlePublishClick}
+              className="shrink-0 px-5 py-3 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white text-sm font-black transition-colors flex items-center justify-center gap-2"
+            >
+              Start Free Listing <ArrowRight size={16} />
+            </button>
+          </div>
+        </div>
+
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}

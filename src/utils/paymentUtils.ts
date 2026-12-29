@@ -138,6 +138,17 @@ export const getAdPaymentClassification = (ad: Ad): PaymentClassification => {
     };
   }
 
+  const isPartnerVoucherFunded = Boolean((ad as any).partnerVoucherCode);
+  if (isPartnerVoucherFunded) {
+    return {
+      isPaid: false,
+      type: 'legacy_free',
+      badgeLabel: 'Free with voucher',
+      planLabel: planObj.label || 'Standard',
+      formattedDate: null,
+    };
+  }
+
   const planStr = (ad.plan || '').toLowerCase();
   const isDonationCategory = ad.category === '💚 Doações & Solidariedade';
   const isFreePlanOrFlag =

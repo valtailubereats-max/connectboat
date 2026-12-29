@@ -4779,7 +4779,7 @@ const CreateAd = () => {
                   <div>
                     <h3 className="text-sm font-black text-slate-900">Partner Voucher</h3>
                     <p className="text-xs text-slate-600 mt-1">
-                      Enter a partner code. On an eligible first free Marketplace listing it records the partner origin without replacing or extending that benefit.
+                      Have a partner code? Enter it here. No code? Use FREE90 for a free Standard listing for 90 days.
                     </p>
                   </div>
                   <div className="flex gap-2">

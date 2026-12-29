@@ -1680,7 +1680,7 @@ const Home = () => {
               <span className="text-lg font-black italic tracking-tight text-amber-300 lg:text-2xl">FREE</span>
             </div>
             <p className="min-w-0 flex-1 text-sm font-semibold text-sky-50 lg:text-base">
-              Create your advert in just a few minutes — no listing fee.
+              Use code FREE90 for a free Standard listing for 90 days — no commission.
             </p>
             <span className="flex shrink-0 items-center gap-1 text-xs font-black uppercase tracking-wide text-white/90 opacity-0 transition-opacity group-hover:opacity-100 xl:text-sm">
               Start listing <ArrowRight size={16} />
@@ -2283,7 +2283,7 @@ const Home = () => {
           </span>
           <span className="relative min-w-0 flex-1">
             <span className="block text-base font-black leading-tight tracking-tight xs:text-lg">List your boat for free</span>
-            <span className="mt-0.5 block text-[10px] font-medium leading-tight text-sky-100 xs:text-xs">Create your advert in just a few minutes.</span>
+            <span className="mt-0.5 block text-[10px] font-medium leading-tight text-sky-100 xs:text-xs">Use code FREE90 — free Standard listing, 90 days.</span>
           </span>
           <span className="relative flex min-h-10 shrink-0 items-center justify-center gap-1 rounded-xl bg-sky-500 px-2.5 text-[10px] font-black leading-tight shadow-md transition-colors group-hover:bg-sky-400 xs:px-3 xs:text-xs">
             START<br className="xs:hidden" /> LISTING

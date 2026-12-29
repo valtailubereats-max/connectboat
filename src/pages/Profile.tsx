@@ -1722,7 +1722,7 @@ const Profile = () => {
                       ) : paymentInfo.type === 'legacy_free' ? (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200/80">
                           <Tag size={13} className="text-slate-500 shrink-0" />
-                          <span>Legacy / Free Listing</span>
+                          <span>{paymentInfo.badgeLabel}</span>
                           <span className="text-slate-500 font-normal">• {paymentInfo.planLabel}</span>
                         </span>
                       ) : (
@@ -1734,7 +1734,7 @@ const Profile = () => {
                       )}
                     </div>
 
-                    {ad.status === 'pending' && !paymentInfo.isPaid && paymentInfo.type !== 'courtesy' && getPendingPaymentAmount(ad) !== null && (
+                    {ad.status === 'pending' && !paymentInfo.isPaid && paymentInfo.type !== 'courtesy' && paymentInfo.type !== 'legacy_free' && !(ad as any).partnerVoucherCode && getPendingPaymentAmount(ad) !== null && (
                       <button
                         onClick={() => handleResumeListingPayment(ad)}
                         disabled={resumePaymentAdId === ad.id}
