@@ -1580,7 +1580,7 @@ const AdDetails = () => {
           <div className="relative overflow-visible rounded-2xl border border-white/80 bg-white/92 backdrop-blur-sm shadow-[0_8px_24px_rgba(4,18,38,0.12)] px-5 py-3">
             <div className="group/title relative min-w-0">
               <h1
-                className="block w-full cursor-default truncate pr-1 text-2xl xl:text-[2rem] font-black leading-tight text-slate-900"
+                className="block w-full cursor-default line-clamp-2 pr-1 text-2xl xl:text-[2rem] font-black leading-tight text-slate-900"
                 title={ad.title}
                 aria-label={`Full listing title: ${ad.title}`}
               >
@@ -2285,9 +2285,9 @@ const AdDetails = () => {
         {/* CAROUSEL FLOW */}
         <div className="space-y-2">
           {/* Compact listing header above main image */}
-          <div className="relative mx-1 h-[104px] sm:h-[110px] overflow-visible rounded-2xl border border-white/85 bg-white/95 backdrop-blur-sm shadow-[0_8px_22px_rgba(4,18,38,0.14)] px-4 py-2">
+          <div className="relative mx-1 overflow-visible rounded-2xl border border-white/85 bg-white/95 backdrop-blur-sm shadow-[0_8px_22px_rgba(4,18,38,0.14)] px-4 py-3">
             <h1
-              className="block w-full cursor-pointer truncate pr-1 text-[1.35rem] sm:text-2xl font-black leading-[1.12] text-slate-900 select-none"
+              className="block w-full cursor-pointer line-clamp-2 pr-1 text-[1.35rem] sm:text-2xl font-black leading-[1.12] text-slate-900 select-none"
               title={ad.title}
               role="button"
               tabIndex={0}
@@ -2321,7 +2321,7 @@ const AdDetails = () => {
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-[13px] font-bold text-slate-600">
                   <MapPin size={14} className="text-sky-600 shrink-0" />
-                  <span className="truncate">{getAdLocationLabel(ad)}</span>
+                  <span>{getAdLocationLabel(ad)}</span>
                 </div>
                 <div className="mt-1 flex items-center gap-3 text-[11px] font-semibold text-slate-400">
                   <span className="flex items-center gap-1">
@@ -2335,39 +2335,6 @@ const AdDetails = () => {
                 </div>
               </div>
 
-              <div className="shrink-0">
-                <div className="relative min-w-[138px] overflow-hidden rounded-xl border-2 border-cyan-100/90 bg-gradient-to-br from-[#0a467d] via-[#063b70] to-[#082d58] px-2.5 py-1.5 shadow-[0_7px_18px_rgba(5,35,70,0.24),inset_0_0_0_1px_rgba(255,255,255,0.32)]">
-                  <div className="pointer-events-none absolute inset-[3px] rounded-[8px] border border-white/40" />
-                  <div className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-cyan-100/90 to-transparent" />
-
-                  <div className="relative z-10 flex items-center gap-2">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/5">
-                      <Anchor size={20} strokeWidth={2.15} className="text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.22)]" />
-                    </div>
-
-                    <div className="min-w-0 text-right">
-                      <div className="text-[8px] font-extrabold uppercase tracking-[0.18em] text-cyan-50/95">
-                        Price
-                      </div>
-                      <div className="mt-0.5 whitespace-nowrap">
-                        {ad.category === '💚 Doações & Solidariedade' ? (
-                          <span className="block text-[14px] sm:text-[16px] font-black leading-none tracking-tight text-emerald-200 drop-shadow-sm">
-                            Free 💚
-                          </span>
-                        ) : (ad as any).priceOnRequest || !hasPrice ? (
-                          <span className="block text-[10px] sm:text-[11px] font-black leading-none tracking-tight text-white drop-shadow-sm">
-                            On Request
-                          </span>
-                        ) : (
-                          <span className="block text-[16px] sm:text-[18px] font-black leading-none tracking-[-0.035em] text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.24)]">
-                            {formatPrice(ad.price, ad.country)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
 
