@@ -3,7 +3,7 @@ import {
   getPlanDurationDays,
   normalizeListingPlan,
   type PlanDurationSettings,
-} from './planDuration';
+} from './planDuration.js';
 
 export interface AdminListingCreationOptions {
   enableOwnerClaim: boolean;
