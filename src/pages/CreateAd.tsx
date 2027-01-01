@@ -258,6 +258,10 @@ const CreateAd = () => {
     ...DEFAULT_ADMIN_LISTING_CREATION_OPTIONS,
   });
   const isOwnerClaimCreation = !id && isAdministrator && adminListingOptions.enableOwnerClaim;
+  // Prospect preset (Manage Listings "+ Create Prospect Listing"): applied
+  // once, only for administrators, and every preset stays editable.
+  const isProspectPreset = !id && new URLSearchParams(location.search).get('prospect') === '1';
+  const prospectPresetAppliedRef = useRef(false);
   useEffect(() => {
     if (!user) return;
     brokerRequest('status').then(result => {
@@ -500,6 +504,26 @@ const CreateAd = () => {
     videoPaid: false,
     externalPromotionConsent: false
   });
+
+  useEffect(() => {
+    if (!isProspectPreset || !isAdministrator || prospectPresetAppliedRef.current) return;
+    prospectPresetAppliedRef.current = true;
+    setAdminListingOptions({
+      enableOwnerClaim: true,
+      priceOnRequest: true,
+      automaticallyApproveListing: true,
+    });
+    setFormData(prev => ({
+      ...prev,
+      plan: 'standard',
+      showWhatsapp: false,
+      showPhone: false,
+      showEmail: false,
+      showEnquiry: false,
+      useProfilePhone: false,
+      externalPromotionConsent: false,
+    }));
+  }, [isProspectPreset, isAdministrator]);
 
   useEffect(() => {
     setPartnerVoucher(null);

@@ -98,7 +98,7 @@ const ALL_COLUMNS: ColumnOption[] = [
 const AdminAds = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user, profile } = useAuth();
+  const { user, profile, isAdmin } = useAuth();
   const { settings, categories } = useSettings();
 
   // Synchronized horizontal scrollbars for the wide admin table.
@@ -1357,9 +1357,20 @@ const AdminAds = () => {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-black text-slate-900 tracking-tight">Manage Listings</h1>
-        <p className="text-slate-500 font-medium">Approve, reject or moderate platform listings.</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-black text-slate-900 tracking-tight">Manage Listings</h1>
+          <p className="text-slate-500 font-medium">Approve, reject or moderate platform listings.</p>
+        </div>
+        {(isAdmin || profile?.role === 'admin') && (
+          <button
+            type="button"
+            onClick={() => navigate('/create-ad?prospect=1')}
+            className="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-black rounded-2xl shadow-sm transition-colors"
+          >
+            + Create Prospect Listing
+          </button>
+        )}
       </div>
 
       <AdminTimestampAudit />

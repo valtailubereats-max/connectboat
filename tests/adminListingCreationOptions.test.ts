@@ -273,3 +273,14 @@ test('manual approval activates only marked administrative Standard listings', (
   // Voucher duration still wins over the global Standard setting.
   assert.match(adminAdsSource, /explicitDurationDays: voucherDuration > 0 \? voucherDuration : undefined/);
 });
+
+test('Create Prospect Listing button is administrator-only and presets the form', () => {
+  assert.match(adminAdsSource, /\{\(isAdmin \|\| profile\?\.role === 'admin'\) && \(/);
+  assert.match(adminAdsSource, /\+ Create Prospect Listing/);
+  assert.match(adminAdsSource, /navigate\('\/create-ad\?prospect=1'\)/);
+  // Preset applies once, only for administrators, on a new listing.
+  assert.match(createAdSource, /const isProspectPreset = !id && new URLSearchParams\(location\.search\)\.get\('prospect'\) === '1';/);
+  assert.match(createAdSource, /if \(!isProspectPreset \|\| !isAdministrator \|\| prospectPresetAppliedRef\.current\) return;/);
+  assert.match(createAdSource, /enableOwnerClaim: true,\s*priceOnRequest: true,\s*automaticallyApproveListing: true,/);
+  assert.match(createAdSource, /plan: 'standard',\s*showWhatsapp: false,\s*showPhone: false,\s*showEmail: false,\s*showEnquiry: false,\s*useProfilePhone: false,\s*externalPromotionConsent: false,/);
+});
