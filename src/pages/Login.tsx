@@ -485,6 +485,19 @@ const Login = () => {
           </>
         )}
 
+        {mode === 'register' && (
+          <p className="text-center mt-4 text-sm font-semibold text-slate-500">
+            Already have an account?{' '}
+            <button
+              type="button"
+              onClick={() => handleModeChange('login')}
+              className="font-black text-indigo-600 hover:text-indigo-700 transition-colors"
+            >
+              Sign in
+            </button>
+          </p>
+        )}
+
         <div className="text-center mt-4">
           {mode === 'forgot' ? (
             <button

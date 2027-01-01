@@ -435,7 +435,6 @@ const AdDetails = () => {
   const [reporting, setReporting] = useState(false);
 
   // Conditions para Negócios Reivindicáveis/Claimable
-  const [showUnclaimedContactModal, setShowUnclaimedContactModal] = useState(false);
   const [showClaimModal, setShowClaimModal] = useState(false);
   const [claimName, setClaimName] = useState('');
   const [claimPhone, setClaimPhone] = useState('');
@@ -452,13 +451,33 @@ const AdDetails = () => {
     }
   }, [user, profile, showClaimModal]);
 
+  const claimSubject = isService ? 'business' : 'boat';
+
   const handleOpenClaimModal = () => {
+    if (ad?.claimStatus === 'pending') return;
     if (!user) {
-      navigate(`/login?message=${encodeURIComponent('To claim this business, please log in or create a free account.')}&redirect=${encodeURIComponent(location.pathname)}`);
+      if (ad?.id) sessionStorage.setItem('pendingClaimAdId', ad.id);
+      const claimRedirect = `${location.pathname}?claim=1`;
+      navigate(`/login?mode=register&message=${encodeURIComponent(`Create a free account to claim this ${claimSubject}. Ownership is verified before the listing is transferred.`)}&redirect=${encodeURIComponent(claimRedirect)}`);
       return;
     }
     setShowClaimModal(true);
   };
+
+  // After registration/login (including Google), return straight to the
+  // claim process for this listing. Authentication alone never transfers
+  // ownership: the claim form and manual verification still apply.
+  useEffect(() => {
+    if (!user || !ad?.id) return;
+    const params = new URLSearchParams(location.search);
+    const pendingClaimAdId = sessionStorage.getItem('pendingClaimAdId');
+    if (params.get('claim') === '1' || pendingClaimAdId === ad.id) {
+      sessionStorage.removeItem('pendingClaimAdId');
+      if (ad.isClaimableBusiness && ad.claimStatus !== 'claimed' && ad.claimStatus !== 'pending') {
+        setShowClaimModal(true);
+      }
+    }
+  }, [user, ad?.id, ad?.isClaimableBusiness, ad?.claimStatus, location.search]);
 
   const handleClaimSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -492,7 +511,7 @@ const AdDetails = () => {
         throw writeErr;
       }
       
-      showToastMsg('success', 'Referral request submitted successfully! It will be reviewed by our team.');
+      showToastMsg('success', 'Claim request submitted successfully! Ownership will be verified by our team before the listing is transferred.');
       setShowClaimModal(false);
     } catch (err) {
       console.error('Erro ao submeter pedido de reivindicação:', err);
@@ -883,7 +902,7 @@ const AdDetails = () => {
 
   const handleContactClick = () => {
     if (ad?.isClaimableBusiness && ad.claimStatus !== 'claimed') {
-      setShowUnclaimedContactModal(true);
+      handleOpenClaimModal();
       return;
     }
     if (ad?.adStatus === 'sold' || ad?.status === 'sold') {
@@ -2116,15 +2135,15 @@ const AdDetails = () => {
                 ) : ad.isClaimableBusiness && ad.claimStatus !== 'claimed' ? (
                   <button
                     type="button"
-                    onClick={() => setShowUnclaimedContactModal(true)}
-                    className="flex w-full cursor-default items-center justify-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-center font-black text-amber-800 shadow-sm"
+                    onClick={handleOpenClaimModal}
+                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-center font-black text-amber-800 shadow-sm"
                     title="Direct contact becomes available after the owner claims this listing"
                   >
                     <ShieldAlert size={19} className="shrink-0 text-amber-600" />
                     <span className="leading-tight">
                       {ad.claimStatus === 'pending'
                         ? 'Owner Verification Pending'
-                        : 'Awaiting Owner Claim'}
+                        : 'Claim This Listing'}
                     </span>
                   </button>
                 ) : (
@@ -2262,7 +2281,7 @@ const AdDetails = () => {
               <div className="flex gap-3.5 items-start">
                 <span className="text-3xl">💼</span>
                 <div className="space-y-1">
-                  <p className="font-extrabold text-[#030d32] text-base">Are you the owner of this business?</p>
+                  <p className="font-extrabold text-[#030d32] text-base">Are you the owner of this {claimSubject}?</p>
                   <p className="text-xs text-slate-500 font-semibold leading-relaxed">
                     Activate and claim this listing for free to start receiving direct enquiries through your available contact options!
                   </p>
@@ -2272,7 +2291,7 @@ const AdDetails = () => {
                 onClick={handleOpenClaimModal}
                 className="w-full text-center py-3.5 px-6 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer shadow-md active:scale-95"
               >
-                I am the owner of this business
+                I am the owner of this {claimSubject}
               </button>
             </div>
           )}
@@ -2713,7 +2732,7 @@ const AdDetails = () => {
                 </div>
                 <div className="min-w-0">
                   <p className="font-black text-[#030d32] text-sm">
-                    Is this your boat?
+                    Is this your {claimSubject}?
                   </p>
                   <p className="text-xs text-slate-600 font-semibold leading-relaxed mt-1">
                     Claim this listing free to verify ownership, manage the advert and activate direct customer enquiries.
@@ -2981,7 +3000,7 @@ const AdDetails = () => {
           )}
           <span className="truncate">
             {isUnclaimed
-              ? 'Claim Listing'
+              ? 'Claim This Listing'
               : (() => {
                   const methods = getContactMethods();
                   if (methods.length === 1 && methods[0] === 'source') return 'View Original Listing';
@@ -3457,58 +3476,6 @@ const AdDetails = () => {
           </div>
         )}
 
-        {/* Modal: Unclaimed Contact Warning */}
-        {showUnclaimedContactModal && (
-          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[150] flex items-center justify-center p-4 overflow-y-auto font-sans">
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white rounded-[2.5rem] p-6 md:p-8 max-w-md w-full border border-slate-100 shadow-2xl relative space-y-6"
-            >
-              <div className="flex justify-between items-start">
-                <div className="bg-amber-50 text-amber-600 p-3 rounded-2xl border border-amber-100 font-bold">
-                  <AlertCircle size={28} />
-                </div>
-                <button
-                  onClick={() => setShowUnclaimedContactModal(false)}
-                  className="text-slate-400 hover:text-slate-600 p-1.5 bg-slate-50 border border-slate-150 rounded-full transition cursor-pointer"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              <div className="space-y-2 text-left">
-                <h3 className="text-xl font-black text-slate-950">Contact Unavailable</h3>
-                <p className="text-xs text-slate-500 font-semibold leading-relaxed">
-                  This listing was created for service providers on ConnectBoat and is **awaiting activation by its owner**. Direct contact options will be enabled as soon as the business is activated.
-                </p>
-                <p className="text-xs text-indigo-950 font-extrabold leading-relaxed bg-indigo-50/50 p-3.5 rounded-2xl border border-indigo-100">
-                  💡 If you are the owner or manager of this business, click "Claim Business" below to activate it for free!
-                </p>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-2">
-                <button
-                  onClick={() => {
-                    setShowUnclaimedContactModal(false);
-                    handleOpenClaimModal();
-                  }}
-                  className="flex-1 py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-xs uppercase tracking-wider text-center transition cursor-pointer shadow-md"
-                >
-                  Claim Business 💼
-                </button>
-                <button
-                  onClick={() => setShowUnclaimedContactModal(false)}
-                  className="py-3 px-5 bg-slate-50 hover:bg-slate-100 text-slate-500 rounded-xl font-black text-xs uppercase border border-slate-150 text-center transition cursor-pointer"
-                >
-                  Back
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-
         {/* Modal: Claim Form */}
         {showClaimModal && (
           <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[150] flex items-center justify-center p-4 overflow-y-auto font-sans">
@@ -3522,7 +3489,7 @@ const AdDetails = () => {
                 <div className="flex items-center gap-2">
                   <span className="text-2xl">💼</span>
                   <div className="text-left">
-                    <h3 className="text-lg font-black text-slate-950">Activate my Business</h3>
+                    <h3 className="text-lg font-black text-slate-950">Claim this {claimSubject}</h3>
                     <p className="text-[10px] text-slate-400 font-extrabold uppercase tracking-wider">Verification Form</p>
                   </div>
                 </div>
@@ -3536,7 +3503,7 @@ const AdDetails = () => {
 
               <div className="bg-indigo-50/50 p-3.5 rounded-2xl border border-indigo-100 text-left">
                 <p className="text-xs text-indigo-950 font-semibold leading-relaxed">
-                  To ensure community safety, business activation requests are verified manually by ConnectBoat management before being approved.
+                  To ensure community safety, ownership of this {claimSubject} is verified manually by ConnectBoat management before the listing is transferred.
                 </p>
               </div>
 
@@ -3602,7 +3569,7 @@ const AdDetails = () => {
                     disabled={claimSubmitting}
                     className="py-2.5 px-6 text-xs font-black uppercase tracking-wider bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-md transition disabled:opacity-50 cursor-pointer"
                   >
-                    {claimSubmitting ? 'Sending...' : 'Activate & Claim'}
+                    {claimSubmitting ? 'Sending...' : 'Submit Claim'}
                   </button>
                 </div>
               </form>
