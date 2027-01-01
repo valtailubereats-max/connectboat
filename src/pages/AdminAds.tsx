@@ -49,6 +49,13 @@ import { sendEmailGeneric, getSellerEmail } from '../utils/emailService';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { addPlanDuration, getPlanDurationDays, normalizeListingPlan } from '../utils/planDuration';
+import {
+  buildListingApprovalActivationFields,
+  buildOwnerClaimFields,
+  buildPriceOnRequestFields,
+  buildRemoveOwnerClaimFields,
+  isAdminCreatedStandardBoatListing,
+} from '../utils/adminListingOptions';
 import AdminTimestampAudit from '../components/AdminTimestampAudit';
 import { 
   isPaidAd, 
@@ -550,6 +557,23 @@ const AdminAds = () => {
         (adToUpdate as any)?.isCourtesy === true && (adToUpdate as any)?.courtesyCreditId
       );
 
+      // An unpaid Standard boat listing created by an administrator and
+      // left pending gets the configured Standard duration from manual
+      // approval. Paid, voucher-funded and courtesy listings keep their
+      // existing activation paths below, and an expiry or permanent
+      // featured benefit already on the listing is never overwritten.
+      const isAdminStandardManualApproval = Boolean(
+        status === 'approved' &&
+        adToUpdate?.status === 'pending' &&
+        isAdminCreatedStandardBoatListing(adToUpdate as Record<string, any>) &&
+        !isPaidPendingApproval &&
+        !isCourtesyPendingApproval &&
+        !(adToUpdate as any)?.expirationDate &&
+        !(adToUpdate as any)?.planExpiresAt &&
+        (adToUpdate as any)?.isPermanentFeatured !== true
+      );
+      const shouldActivateOnApproval = isPaidPendingApproval || isAdminStandardManualApproval;
+
       if (isCourtesyPendingApproval && adToUpdate && user) {
         const idToken = await user.getIdToken();
         const response = await fetch('/api/stripe/create-checkout-session', {
@@ -563,30 +587,26 @@ const AdminAds = () => {
         }
       }
 
-      if (isPaidPendingApproval && adToUpdate) {
-        const plan = normalizeListingPlan(adToUpdate.plan);
-        const isFeatured = plan === 'featured' || plan === 'premium';
-        const featuredLevel = plan === 'premium' ? 'premium' : plan === 'featured' ? 'featured' : 'standard';
+      if (shouldActivateOnApproval && adToUpdate) {
         const voucherDuration = Number(isPartnerVoucherPendingApproval ? (adToUpdate as any).partnerVoucherDurationDays : 0);
-        const configuredDuration = getPlanDurationDays(settings, plan, adToUpdate.category, voucherDuration);
-        const expiresAt = addPlanDuration(new Date(), configuredDuration);
 
-        // Listing duration starts when moderation activates the paid plan.
-        updatePayload.awaitingAdminActivation = false;
-        updatePayload.awaitingAdminApproval = false;
-        updatePayload.adStatus = 'active';
-        updatePayload.activatedAt = serverTimestamp();
-        updatePayload.expirationDate = expiresAt;
-        updatePayload.featuredUntil = expiresAt;
-        updatePayload.featuredActivatedAt = serverTimestamp();
-        updatePayload.isFeatured = isFeatured;
-        updatePayload.featuredLevel = featuredLevel;
-        updatePayload.planType = plan;
-        updatePayload.planStartedAt = serverTimestamp();
-        updatePayload.planExpiresAt = expiresAt;
-        updatePayload.isCourtesy = false;
-        updatePayload.courtesyGrantedBy = null;
-        updatePayload.courtesyReason = null;
+        // Listing duration starts when moderation activates the plan. A
+        // voucher duration, when present, still wins over global settings.
+        Object.assign(updatePayload, buildListingApprovalActivationFields({
+          settings,
+          plan: adToUpdate.plan,
+          category: adToUpdate.category,
+          explicitDurationDays: voucherDuration > 0 ? voucherDuration : undefined,
+          timestamp: () => serverTimestamp(),
+        }));
+        if ((adToUpdate as any).adminCreatedStandardListing === true) {
+          updatePayload.adminCreatedStandardListing = false;
+        }
+        if (isPaidPendingApproval) {
+          updatePayload.isCourtesy = false;
+          updatePayload.courtesyGrantedBy = null;
+          updatePayload.courtesyReason = null;
+        }
       }
 
       if (!isCourtesyPendingApproval) await updateDoc(doc(db, 'ads', adId), updatePayload);
@@ -605,6 +625,9 @@ const AdminAds = () => {
           updatePayload.featuredUntil = expiresAt;
         }
         updatePayload.isCourtesy = true;
+        if ((adToUpdate as any).adminCreatedStandardListing === true) {
+          updatePayload.adminCreatedStandardListing = false;
+        }
         updatePayload.courtesyGrantedBy = (adToUpdate as any).courtesyGrantedBy || user?.uid;
         await updateDoc(doc(db, 'ads', adId), updatePayload);
       }
@@ -726,12 +749,12 @@ const AdminAds = () => {
         }
       }
 
-      const activatedAt = isPaidPendingApproval || isCourtesyPendingApproval ? new Date() : null;
+      const activatedAt = shouldActivateOnApproval || isCourtesyPendingApproval ? new Date() : null;
       const activatedAd = adToUpdate;
       setAds(prevAds => prevAds.map(ad => ad.id === adId ? {
         ...ad,
         status,
-        ...((isPaidPendingApproval || isCourtesyPendingApproval) && activatedAt && activatedAd ? {
+        ...((shouldActivateOnApproval || isCourtesyPendingApproval) && activatedAt && activatedAd ? {
           awaitingAdminActivation: false,
           awaitingAdminApproval: false,
           adStatus: 'active',
@@ -749,7 +772,7 @@ const AdminAds = () => {
       setSelectedAd(prev => prev && prev.id === adId ? {
         ...prev,
         status: status as any,
-        ...((isPaidPendingApproval || isCourtesyPendingApproval) && activatedAt && activatedAd ? {
+        ...((shouldActivateOnApproval || isCourtesyPendingApproval) && activatedAt && activatedAd ? {
           awaitingAdminActivation: false,
           awaitingAdminApproval: false,
           adStatus: 'active',
@@ -835,7 +858,7 @@ const AdminAds = () => {
     const newValue = !Boolean(currentValue);
     try {
       await updateDoc(doc(db, 'ads', adId), {
-        priceOnRequest: newValue,
+        ...buildPriceOnRequestFields(newValue),
         updatedAt: serverTimestamp()
       });
       clearHomeCache();
@@ -1023,16 +1046,8 @@ const AdminAds = () => {
       const adToUpdate = ads.find(a => a.id === adId) || (selectedAd?.id === adId ? selectedAd : null);
       if (!adToUpdate) return;
 
-      const businessViews = adToUpdate.businessViews !== undefined ? adToUpdate.businessViews : 0;
-      const invitationStatus = adToUpdate.invitationStatus !== undefined ? adToUpdate.invitationStatus : "not_sent";
-      const invitationCount = adToUpdate.invitationCount !== undefined ? adToUpdate.invitationCount : 0;
-
       const updates = {
-        isClaimableBusiness: true,
-        claimStatus: 'unclaimed',
-        businessViews,
-        invitationStatus,
-        invitationCount,
+        ...buildOwnerClaimFields(adToUpdate as Record<string, any>),
         updatedAt: serverTimestamp()
       };
 
@@ -1064,8 +1079,7 @@ const AdminAds = () => {
       }
 
       const updates = {
-        isClaimableBusiness: false,
-        claimStatus: null,
+        ...buildRemoveOwnerClaimFields(),
         updatedAt: serverTimestamp()
       };
 

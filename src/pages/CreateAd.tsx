@@ -27,6 +27,10 @@ import { saveCustomCity } from '../utils/locationService';
 import { brokerRequest } from '../utils/brokers';
 import { shouldNotifyPendingModeration } from '../utils/pendingModeration';
 import {
+  DEFAULT_ADMIN_LISTING_CREATION_OPTIONS,
+  type AdminListingCreationOptions,
+} from '../utils/adminListingOptions';
+import {
   prepareAdPayloadForClientWrite,
   prepareAdPayloadForTransport,
 } from '../utils/adTimestampPersistence';
@@ -246,6 +250,14 @@ const CreateAd = () => {
   const [partnerVoucherError, setPartnerVoucherError] = useState('');
   const [validatingPartnerVoucher, setValidatingPartnerVoucher] = useState(false);
   const [courtesyCredit, setCourtesyCredit] = useState<any>(null);
+  // Administrator-only creation options. All three start unticked, are only
+  // shown for a new listing, and are re-verified by the server on save:
+  // moderators and normal users never see or benefit from them.
+  const isAdministrator = isAdmin || profile?.role === 'admin';
+  const [adminListingOptions, setAdminListingOptions] = useState<AdminListingCreationOptions>({
+    ...DEFAULT_ADMIN_LISTING_CREATION_OPTIONS,
+  });
+  const isOwnerClaimCreation = !id && isAdministrator && adminListingOptions.enableOwnerClaim;
   useEffect(() => {
     if (!user) return;
     brokerRequest('status').then(result => {
@@ -709,7 +721,7 @@ const CreateAd = () => {
       showValidationError('Please select a city/region.', 'city-location-section');
       return false;
     }
-    if (!isExternalSourceListing) {
+    if (!isExternalSourceListing && !isOwnerClaimCreation) {
       const selectedContactCount = [
         formData.showWhatsapp && !!formData.contactWhatsapp?.trim(),
         formData.showPhone && !!formData.contactPhone?.trim(),
@@ -1839,7 +1851,13 @@ const CreateAd = () => {
           'invitationStatus',
           'invitationSentAt',
           'invitationLastMessage',
-          'invitationCount'
+          'invitationCount',
+          'invitationMilestonesSent',
+          'businessViews',
+          'listingMode',
+          'priceOnRequest',
+          'priceOnApplication',
+          'adminCreatedStandardListing'
         ];
 
         preserveOptionalFieldShape.forEach((key) => {
@@ -1869,6 +1887,7 @@ const CreateAd = () => {
         imageZoom: persistencePayload.imageZoom,
         coverImageSettings: persistencePayload.coverImageSettings,
       });
+      let savedListingStatus: string | undefined;
       try {
         if (!id && user) {
           const idToken = await user.getIdToken();
@@ -1888,6 +1907,7 @@ const CreateAd = () => {
           if (!response.ok || result?.success !== true) {
             throw new Error(result?.errorMessage || result?.error || `Listing save failed (HTTP ${response.status}).`);
           }
+          savedListingStatus = typeof result?.status === 'string' ? result.status : undefined;
           if (consumeCourtesy) {
             const consumeResponse = await fetch('/api/stripe/create-checkout-session', {
               method: 'POST',
@@ -1959,7 +1979,7 @@ const CreateAd = () => {
       const shouldNotifyModeration = shouldNotifyPendingModeration({
         isExistingListing: Boolean(id),
         previousStatus: originalAd?.status,
-        nextStatus: cleanPayload.status,
+        nextStatus: savedListingStatus || cleanPayload.status,
         isStaffEdit: Boolean(isAdmin || isModerator),
       });
 
@@ -2056,7 +2076,9 @@ const CreateAd = () => {
           }, 2000);
         }
       } else {
-        setSaveSuccessMsg('Listing submitted! You will receive a notification when your listing is approved.');
+        setSaveSuccessMsg((savedListingStatus || cleanPayload.status) === 'approved'
+          ? 'Listing published! It is now live.'
+          : 'Listing submitted! You will receive a notification when your listing is approved.');
         setTimeout(() => {
           setSaveSuccessMsg(null);
           navigate('/profile?tab=anuncios');
@@ -2124,7 +2146,7 @@ const CreateAd = () => {
     const isJob = formData.category === 'Trabalho/Empregos' || formData.category === 'Boat Jobs';
     const isSpecialCategory = formData.category === 'Imigração' || isJob;
     // External listings use the original source link instead of direct contact details.
-    if (!isExternalSourceListing) {
+    if (!isExternalSourceListing && !isOwnerClaimCreation) {
       const selectedContactCount = [
         formData.showWhatsapp && !!formData.contactWhatsapp?.trim(),
         formData.showPhone && !!formData.contactPhone?.trim(),
@@ -2193,17 +2215,21 @@ const CreateAd = () => {
       const isExternalListingForSave = isStaffForExternalListing && !!finalSourceUrl;
 
       const useProfilePhoneValue = false;
-      const contactWhatsappValue = isExternalListingForSave
-        ? ''
-        : buildInternationalContactNumber(whatsappCountryIso, formData.contactWhatsapp);
-      const contactPhoneValue = isExternalListingForSave
-        ? ''
-        : buildInternationalContactNumber(phoneCountryIso, formData.contactPhone);
-      const contactEmailValue = isExternalListingForSave ? '' : formData.contactEmail.trim();
+      // Claimable listings, like external-source listings, must not expose
+      // direct contact before the owner claims them. sellerPhone is still
+      // sent as transport data so the server can run its existing free
+      // Marketplace identity check; the server clears it from the stored
+      // claimable listing.
+      const hideDirectContactForSave = isExternalListingForSave || isOwnerClaimCreation;
+      const rawContactWhatsappValue = buildInternationalContactNumber(whatsappCountryIso, formData.contactWhatsapp);
+      const rawContactPhoneValue = buildInternationalContactNumber(phoneCountryIso, formData.contactPhone);
+      const contactWhatsappValue = hideDirectContactForSave ? '' : rawContactWhatsappValue;
+      const contactPhoneValue = hideDirectContactForSave ? '' : rawContactPhoneValue;
+      const contactEmailValue = hideDirectContactForSave ? '' : formData.contactEmail.trim();
       // sellerPhone remains populated only for direct-contact listings.
       const finalSellerPhoneValue = isExternalListingForSave
         ? ''
-        : (contactWhatsappValue || contactPhoneValue || profile.phone || '');
+        : (rawContactWhatsappValue || rawContactPhoneValue || profile.phone || '');
 
       const adData: any = {
         id: adId,
@@ -2216,25 +2242,29 @@ const CreateAd = () => {
         country: formData.country,
         category: formData.category,
         sellerId: id && originalAd ? (originalAd.sellerId || user.uid) : user.uid,
-        sellerEmail: id && originalAd
-          ? (Object.prototype.hasOwnProperty.call(originalAd, 'sellerEmail') ? originalAd.sellerEmail : '')
-          : (user?.email || profile?.email || ''),
-        userEmail: id && originalAd
-          ? (Object.prototype.hasOwnProperty.call(originalAd, 'userEmail') ? originalAd.userEmail : '')
-          : (user?.email || profile?.email || ''),
+        sellerEmail: isOwnerClaimCreation
+          ? ''
+          : id && originalAd
+            ? (Object.prototype.hasOwnProperty.call(originalAd, 'sellerEmail') ? originalAd.sellerEmail : '')
+            : (user?.email || profile?.email || ''),
+        userEmail: isOwnerClaimCreation
+          ? ''
+          : id && originalAd
+            ? (Object.prototype.hasOwnProperty.call(originalAd, 'userEmail') ? originalAd.userEmail : '')
+            : (user?.email || profile?.email || ''),
         sellerPhone: isExternalListingForSave ? '' : (finalSellerPhoneValue || (originalAd?.sellerPhone || '')),
         contactWhatsapp: contactWhatsappValue,
         contactPhone: contactPhoneValue,
         contactEmail: contactEmailValue,
-        showWhatsapp: isExternalListingForSave ? false : !!formData.showWhatsapp,
-        showPhone: isExternalListingForSave ? false : !!formData.showPhone,
-        showEmail: isExternalListingForSave ? false : !!formData.showEmail,
-        showEnquiry: isExternalListingForSave ? false : !!formData.showEnquiry,
+        showWhatsapp: hideDirectContactForSave ? false : !!formData.showWhatsapp,
+        showPhone: hideDirectContactForSave ? false : !!formData.showPhone,
+        showEmail: hideDirectContactForSave ? false : !!formData.showEmail,
+        showEnquiry: hideDirectContactForSave ? false : !!formData.showEnquiry,
         useProfilePhone: useProfilePhoneValue,
         sellerName: id && originalAd ? (originalAd.sellerName || profile.name || 'ConnectBoat') : (profile.name || 'ConnectBoat'),
         status: id && originalAd
           ? ((isAdmin || isModerator) ? originalAd.status : 'pending')
-          : 'pending',
+          : (isAdministrator && adminListingOptions.automaticallyApproveListing ? 'approved' : 'pending'),
         adStatus: id && originalAd ? originalAd.adStatus : 'active',
         plan: isTieredListingCategory(formData.category) ? normalizeListingPlan(formData.plan) : 'free',
         partnerVoucherCode: partnerVoucher?.partnerCode || undefined,
@@ -2321,6 +2351,15 @@ const CreateAd = () => {
       };
 
       adData.planType = normalizeListingPlan(formData.plan);
+
+      // Administrator-only creation options are sent as intent only. The
+      // server re-verifies the administrator role and writes the canonical
+      // Manage Listings fields; these intent fields are never stored.
+      if (!id && isAdministrator) {
+        adData.adminEnableOwnerClaim = adminListingOptions.enableOwnerClaim;
+        adData.adminPriceOnRequest = adminListingOptions.priceOnRequest;
+        adData.adminAutomaticallyApproveListing = adminListingOptions.automaticallyApproveListing;
+      }
 
       // Preservar metadados e dados de pagamento de anúncios existentes
       if (id && originalAd) {
@@ -3018,6 +3057,68 @@ const CreateAd = () => {
               <div className="text-xs sm:text-sm text-slate-600">
                 This listing was imported from {getSourceSiteFromUrl(formData.sourceUrl)}. The contact button will direct to the original listing.
               </div>
+            </div>
+          )}
+
+          {!id && isAdministrator && (
+            <div className="p-5 bg-indigo-50/70 border-2 border-indigo-200 rounded-3xl space-y-3" id="admin-listing-options">
+              <div>
+                <h3 className="text-sm font-black text-slate-900">Administrator options</h3>
+                <p className="text-xs text-slate-600 mt-1">
+                  Optional, for this new listing only. Leave unticked to publish as normal.
+                </p>
+              </div>
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={adminListingOptions.enableOwnerClaim}
+                  onChange={(event) => setAdminListingOptions(prev => ({
+                    ...prev,
+                    enableOwnerClaim: event.target.checked,
+                  }))}
+                  className="mt-0.5 h-5 w-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                <span className="min-w-0">
+                  <span className="block text-sm font-black text-slate-900">Enable Owner Claim</span>
+                  <span className="mt-0.5 block text-xs font-medium leading-relaxed text-slate-600">
+                    The owner can claim this listing. Direct contact stays hidden until the claim is approved.
+                  </span>
+                </span>
+              </label>
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={adminListingOptions.priceOnRequest}
+                  onChange={(event) => setAdminListingOptions(prev => ({
+                    ...prev,
+                    priceOnRequest: event.target.checked,
+                  }))}
+                  className="mt-0.5 h-5 w-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                <span className="min-w-0">
+                  <span className="block text-sm font-black text-slate-900">Price on Request</span>
+                  <span className="mt-0.5 block text-xs font-medium leading-relaxed text-slate-600">
+                    Show “Price on Request” instead of the numeric price.
+                  </span>
+                </span>
+              </label>
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={adminListingOptions.automaticallyApproveListing}
+                  onChange={(event) => setAdminListingOptions(prev => ({
+                    ...prev,
+                    automaticallyApproveListing: event.target.checked,
+                  }))}
+                  className="mt-0.5 h-5 w-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                <span className="min-w-0">
+                  <span className="block text-sm font-black text-slate-900">Automatically Approve Listing</span>
+                  <span className="mt-0.5 block text-xs font-medium leading-relaxed text-slate-600">
+                    Publish immediately, without approving it afterwards in Manage Listings.
+                  </span>
+                </span>
+              </label>
             </div>
           )}
 
@@ -5040,7 +5141,9 @@ const CreateAd = () => {
             </h4>
 
             <div className="text-base font-black text-indigo-600 pt-1">
-              {formData.category === '💚 Doações & Solidariedade'
+              {!id && isAdministrator && adminListingOptions.priceOnRequest
+                ? 'Price on Request'
+                : formData.category === '💚 Doações & Solidariedade'
                 ? 'Free (Donation)'
                 : formData.price
                 ? (formData.country === 'Reino Unido' ? `£${formData.price}` : `€${formData.price}`)

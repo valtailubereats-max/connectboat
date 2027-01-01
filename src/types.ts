@@ -320,6 +320,8 @@ export interface Ad {
   listingMode?: 'external' | 'claimable';
   currency?: string;
   priceOnApplication?: boolean;
+  priceOnRequest?: boolean;
+  adminCreatedStandardListing?: boolean;
   priceRequiresReview?: boolean;
   locationRequiresReview?: boolean;
   targetUrl?: string;

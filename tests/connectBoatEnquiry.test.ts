@@ -9,7 +9,7 @@ const emailSource = readFileSync(new URL('../api/email/send.ts', import.meta.url
 
 test('ConnectBoat Enquiry is an independent, opt-in listing contact method', () => {
   assert.match(createAdSource, /showEnquiry:\s*prefill\?\.showEnquiry[^\n]+false/);
-  assert.match(createAdSource, /showEnquiry:\s*isExternalListingForSave\s*\?\s*false/);
+  assert.match(createAdSource, /showEnquiry:\s*hideDirectContactForSave\s*\?\s*false/);
   assert.match(detailsSource, /a\.showEnquiry === true && a\.sellerId/);
   assert.match(detailsSource, /return 'Send Enquiry'/);
 });

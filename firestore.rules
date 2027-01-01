@@ -140,6 +140,12 @@ service cloud.firestore {
         'claimStatus',
         'claimedBy',
         'claimedAt',
+        'listingMode',
+        'priceOnRequest',
+        'adminEnableOwnerClaim',
+        'adminPriceOnRequest',
+        'adminAutomaticallyApproveListing',
+        'adminCreatedStandardListing',
         'sellerEmail',
         'invitationStatus',
         'invitationSentAt',
@@ -427,6 +433,16 @@ service cloud.firestore {
                         isValidAdImagesAndPlan(request.resource.data) &&
                         request.resource.data.status == 'pending' &&
                         request.resource.data.category != 'Trabalho/Empregos' &&
+                        !('isClaimableBusiness' in request.resource.data) &&
+                        !('claimStatus' in request.resource.data) &&
+                        !('claimedBy' in request.resource.data) &&
+                        !('claimedAt' in request.resource.data) &&
+                        !('listingMode' in request.resource.data) &&
+                        !('priceOnRequest' in request.resource.data) &&
+                        !('adminEnableOwnerClaim' in request.resource.data) &&
+                        !('adminPriceOnRequest' in request.resource.data) &&
+                        !('adminAutomaticallyApproveListing' in request.resource.data) &&
+                        !('adminCreatedStandardListing' in request.resource.data) &&
                         !('invitationStatus' in request.resource.data) &&
                         !('invitationSentAt' in request.resource.data) &&
                         !('invitationLastMessage' in request.resource.data) &&

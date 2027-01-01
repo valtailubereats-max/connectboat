@@ -12,6 +12,11 @@ import brokerHandler from '../../src/server/brokerHandler.js';
 import { normalisePartnerCode, resolvePartnerPromotion } from '../../src/lib/partnerPromotion.js';
 import { isValidGA4Context, updateGA4ConsentState } from '../../src/server/ga4Measurement.js';
 import { prepareServerAdTimestampFields } from '../../src/server/adTimestampPersistence.js';
+import {
+  applyAdminListingCreationOptions,
+  hasAdminListingCreationOptionIntent,
+  readAdminListingCreationOptions,
+} from '../../src/utils/adminListingOptions.js';
 
 let stripeClient: Stripe | null = null;
 
@@ -76,6 +81,22 @@ async function validatePartnerVoucher(req: Request, res: Response) {
   return res.status(200).json({ success: true, partnerCode: voucher.code, partnerName: voucher.partnerName });
 }
 
+const ADMINISTRATOR_EMAILS = new Set([
+  'valtailubereats@gmail.com',
+  'valtail@gmail.com',
+  'generalsales2021@gmail.com',
+]);
+
+async function isListingAdministrator(
+  db: FirebaseFirestore.Firestore,
+  uid: string,
+  email: string,
+): Promise<boolean> {
+  if (ADMINISTRATOR_EMAILS.has(email)) return true;
+  const userSnapshot = await db.collection('users').doc(uid).get();
+  return userSnapshot.exists && userSnapshot.data()?.role === 'admin';
+}
+
 function normaliseListingPlan(plan: unknown): 'standard' | 'featured' | 'premium' {
   const value = String(plan || 'standard').toLowerCase();
   if (value === 'premium' || value === 'national') return 'premium';
@@ -132,6 +153,11 @@ async function handleListingSave(req: Request, res: Response) {
     return res.status(403).json({ success: false, error: 'SELLER_MISMATCH', errorMessage: 'You can only create listings for your own account.' });
   }
   const requestedPartnerCode = normalisePartnerCode(adData.partnerVoucherCode);
+  const adminListingOptions = readAdminListingCreationOptions(adData);
+  const hasAdminListingOptionIntent = hasAdminListingCreationOptionIntent(adData);
+  // Captured before a claimable listing's stored contact fields are cleared,
+  // so the existing free Marketplace identity check keeps working.
+  const marketplaceIdentityPhone = adData.sellerPhone;
   // This endpoint uses the Admin SDK, so browser payloads must not carry
   // payment, moderation or broker state into Firestore.
   for (const key of [
@@ -252,8 +278,28 @@ async function handleListingSave(req: Request, res: Response) {
   }
   if (!existing.exists || existing.data()?.status !== 'approved') adData.status = 'pending';
 
+  // Administrator-only creation options (Enable Owner Claim, Price on
+  // Request, Automatically Approve Listing). The browser only sends intent;
+  // the role is verified here and the canonical Manage Listings fields are
+  // written by the shared helper. For anyone else, and for existing
+  // listings, the helper strips the intent and every admin-controlled field
+  // from the payload, so form manipulation cannot claim, reprice or
+  // self-approve a listing. Payment, voucher and plan handling above and
+  // below is unchanged: a voucher duration already recorded on adData is
+  // passed through so auto-approval starts that same duration.
+  const isAdministrator = hasAdminListingOptionIntent && !existing.exists
+    ? await isListingAdministrator(db, uid, email)
+    : false;
+  adData = applyAdminListingCreationOptions(adData, adminListingOptions, {
+    isAdministrator,
+    isNewListing: !existing.exists,
+    settings,
+    explicitDurationDays: adData.partnerVoucherDurationDays,
+    timestamp: () => FieldValue.serverTimestamp(),
+  });
+
   if (isMarketplace && String(adData.marketplaceListingType || '') === 'free_first') {
-    const phone = normaliseListingPhone(adData.sellerPhone);
+    const phone = normaliseListingPhone(marketplaceIdentityPhone);
     if (!email || !phone || phone.length < 7) {
       return res.status(400).json({
         success: false,
@@ -318,7 +364,7 @@ async function handleListingSave(req: Request, res: Response) {
       throw error;
     }
 
-    return res.status(200).json({ success: true, adId, marketplaceListingType: 'free_first' });
+    return res.status(200).json({ success: true, adId, marketplaceListingType: 'free_first', status: adData.status });
   }
 
   if (isMarketplace) {
@@ -362,7 +408,7 @@ async function handleListingSave(req: Request, res: Response) {
   } else {
     await adRef.set(adData, { merge: true });
   }
-  return res.status(200).json({ success: true, adId, marketplaceListingType: adData.marketplaceListingType || null });
+  return res.status(200).json({ success: true, adId, marketplaceListingType: adData.marketplaceListingType || null, status: adData.status });
 }
 
 async function authenticateCourtesyRequest(req: Request, requireAdmin = false) {
